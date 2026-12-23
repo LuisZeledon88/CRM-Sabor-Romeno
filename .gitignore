@@ -9,7 +9,6 @@ php/debug.log
 
 # Archivos privados / binarios locales excluidos del repo público
 pdf/
-img/LogoBastos-2025.png
 img/qr-code.png
 
 # Editor / IDE

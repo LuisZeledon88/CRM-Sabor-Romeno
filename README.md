@@ -76,7 +76,7 @@ Sistema web full-stack para la gestión de programas de lealtad y tarjetas VIP e
 
 1. **Clonar el repositorio** dentro de `htdocs`:
    ```bash
-   git clone https://github.com/TU_USUARIO/crm-restaurante-vip.git ProyectoSistemaWeb
+   git clone https://github.com/LuisZeledon88/CRM-Sabor-Romeno.git
    ```
 2. **Crear la base de datos** importando el esquema (y opcionalmente los datos de prueba) desde phpMyAdmin o consola MySQL:
    ```sql
@@ -86,9 +86,9 @@ Sistema web full-stack para la gestión de programas de lealtad y tarjetas VIP e
 3. **Configurar la conexión**:
    Copiar `conexion/global.example.php` como `conexion/global.php` y ajustar `DB_HOST`, `DB_NAME`, `DB_USERNAME` y `DB_PASSWORD`.
 4. **Iniciar Apache y MySQL** y abrir:
-   - Login del personal: `http://localhost/ProyectoSistemaWeb/autenticacion.html`
-   - Registro público de clientes: `http://localhost/ProyectoSistemaWeb/RegistroClienteExterno.html`
-   - Página informativa VIP: `http://localhost/ProyectoSistemaWeb/informativa.html`
+   - Login del personal: `http://localhost/CRM-Sabor-Romeno/autenticacion.html`
+   - Registro público de clientes: `http://localhost/CRM-Sabor-Romeno/RegistroClienteExterno.html`
+   - Página informativa VIP: `http://localhost/CRM-Sabor-Romeno/informativa.html`
 
 ---
 
@@ -119,7 +119,17 @@ Disponibles tras importar `database/seed_demo.sql` (contraseña para todos: **`D
 
 ## Capturas de pantalla
 
-*(Agrega aquí tus capturas en una carpeta `docs/screenshots/` para mostrar el dashboard, gestión de clientes, tarjetas VIP y formulario externo).*
+Guarda tus capturas en `docs/screenshots/` con estos nombres; los enlaces quedarán activos cuando agregues las imágenes:
+
+- Dashboard: `docs/screenshots/dashboard.png`
+- Gestión de clientes: `docs/screenshots/clientes.png`
+- Tarjetas VIP y compras: `docs/screenshots/tarjetas-compras.png`
+- Registro externo: `docs/screenshots/registro-externo.png`
+
+![Dashboard de Sabor Romeño CRM](docs/screenshots/dashboard.png)
+![Gestión de clientes](docs/screenshots/clientes.png)
+![Tarjetas VIP y compras](docs/screenshots/tarjetas-compras.png)
+![Registro externo](docs/screenshots/registro-externo.png)
 
 ---
 

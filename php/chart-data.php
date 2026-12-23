@@ -2,57 +2,45 @@
 /**
  * chart-data.php
  *
- * Script backend para la obtención de datos de gráficos de ganancias.
- *
- * Funcionalidad principal:
- * - Proveer datos de ganancias por día, semana o mes
- * - Manejo de respuestas JSON para frontend
+ * Provee datos para los gráficos de ganancias (requiere sesión iniciada).
  */
-session_start();
-require_once '../conexion/conexion.php';
 
-header('Content-Type: application/json');
+require_once __DIR__ . '/../conexion/conexion.php';
+require_once __DIR__ . '/auth.php';
+
+header('Content-Type: application/json; charset=UTF-8');
 
 try {
-    if (!$conexion) {
-        throw new Exception("Error de conexión a la base de datos");
-    }
+    requireAuth();
 
     $period = $_GET['period'] ?? 'day';
     $response = [];
 
     switch ($period) {
         case 'day':
-            // Ganancias por día de los últimos 7 días (más detallado que 'week')
-            $sql = "SELECT 
-                        DATE(fecha_compra) as fecha,
-                        COALESCE(SUM(monto), 0) as total
-                    FROM compras 
-                    WHERE fecha_compra >= DATE_SUB(CURDATE(), INTERVAL 6 DAY)
-                    GROUP BY DATE(fecha_compra)
-                    ORDER BY fecha";
-            
-            $result = mysqli_query($conexion, $sql);
+            $result = $conexion->query(
+                'SELECT DATE(fecha_compra) AS fecha, COALESCE(SUM(monto), 0) AS total
+                 FROM compras
+                 WHERE fecha_compra >= DATE_SUB(CURDATE(), INTERVAL 6 DAY)
+                 GROUP BY DATE(fecha_compra)
+                 ORDER BY fecha'
+            );
+
             $labels = [];
             $data = [];
-            
-            // Inicializar últimos 7 días
             for ($i = 6; $i >= 0; $i--) {
                 $date = date('Y-m-d', strtotime("-$i day"));
                 $labels[] = date('d/m', strtotime($date));
                 $data[] = 0;
             }
-            
-            if ($result) {
-                while ($row = mysqli_fetch_assoc($result)) {
-                    $date = $row['fecha'];
-                    $dayIndex = array_search(date('d/m', strtotime($date)), $labels);
-                    if ($dayIndex !== false) {
-                        $data[$dayIndex] = (float)$row['total'];
-                    }
+
+            while ($row = $result->fetch_assoc()) {
+                $dayIndex = array_search(date('d/m', strtotime($row['fecha'])), $labels, true);
+                if ($dayIndex !== false) {
+                    $data[$dayIndex] = (float)$row['total'];
                 }
             }
-            
+
             $response = [
                 'labels' => $labels,
                 'data' => $data,
@@ -61,38 +49,35 @@ try {
             break;
 
         case 'week':
-            // Ganancias por semana (últimas 4 semanas - simplificado)
-            $sql = "SELECT 
-                        WEEK(fecha_compra, 1) as semana_num,
-                        YEAR(fecha_compra) as año,
-                        COALESCE(SUM(monto), 0) as total,
-                        DATE_FORMAT(MIN(fecha_compra), '%d/%m') as inicio,
-                        DATE_FORMAT(MAX(fecha_compra), '%d/%m') as fin
-                    FROM compras 
-                    WHERE fecha_compra >= DATE_SUB(CURDATE(), INTERVAL 28 DAY)
-                    GROUP BY YEAR(fecha_compra), WEEK(fecha_compra, 1)
-                    ORDER BY año, semana_num";
-            
-            $result = mysqli_query($conexion, $sql);
+            $result = $conexion->query(
+                "SELECT WEEK(fecha_compra, 1) AS semana_num,
+                        YEAR(fecha_compra) AS anio,
+                        COALESCE(SUM(monto), 0) AS total,
+                        DATE_FORMAT(MIN(fecha_compra), '%d/%m') AS inicio,
+                        DATE_FORMAT(MAX(fecha_compra), '%d/%m') AS fin
+                 FROM compras
+                 WHERE fecha_compra >= DATE_SUB(CURDATE(), INTERVAL 28 DAY)
+                 GROUP BY YEAR(fecha_compra), WEEK(fecha_compra, 1)
+                 ORDER BY anio, semana_num"
+            );
+
             $labels = [];
             $data = [];
-            
-            if ($result && mysqli_num_rows($result) > 0) {
-                while ($row = mysqli_fetch_assoc($result)) {
-                    $labels[] = "Sem " . $row['semana_num'] . " (" . $row['inicio'] . " - " . $row['fin'] . ")";
+            if ($result->num_rows > 0) {
+                while ($row = $result->fetch_assoc()) {
+                    $labels[] = 'Sem ' . $row['semana_num'] . ' (' . $row['inicio'] . ' - ' . $row['fin'] . ')';
                     $data[] = (float)$row['total'];
                 }
             } else {
-                // Si no hay datos, mostrar semanas vacías
                 for ($i = 3; $i >= 0; $i--) {
-                    $week_start = date('d/m', strtotime("-" . ($i * 7 + 6) . " days"));
-                    $week_end = date('d/m', strtotime("-" . ($i * 7) . " days"));
-                    $week_num = date('W', strtotime("-" . ($i * 7) . " days"));
-                    $labels[] = "Sem $week_num ($week_start - $week_end)";
+                    $weekStart = date('d/m', strtotime('-' . ($i * 7 + 6) . ' days'));
+                    $weekEnd = date('d/m', strtotime('-' . ($i * 7) . ' days'));
+                    $weekNum = date('W', strtotime('-' . ($i * 7) . ' days'));
+                    $labels[] = "Sem $weekNum ($weekStart - $weekEnd)";
                     $data[] = 0;
                 }
             }
-            
+
             $response = [
                 'labels' => $labels,
                 'data' => $data,
@@ -101,54 +86,45 @@ try {
             break;
 
         case 'month':
-            // Ganancias por día del mes actual
-            $sql = "SELECT 
-                        DAY(fecha_compra) as dia,
-                        COALESCE(SUM(monto), 0) as total
-                    FROM compras 
-                    WHERE MONTH(fecha_compra) = MONTH(CURDATE()) 
-                    AND YEAR(fecha_compra) = YEAR(CURDATE())
-                    GROUP BY DAY(fecha_compra)
-                    ORDER BY dia";
-            
-            $result = mysqli_query($conexion, $sql);
-            $labels = [];
-            $data = [];
-            
-            // Inicializar días del mes actual
-            $daysInMonth = date('t'); // Número de días en el mes actual
-            for ($i = 1; $i <= $daysInMonth; $i++) {
-                $labels[] = $i;
-                $data[] = 0;
-            }
-            
-            if ($result) {
-                while ($row = mysqli_fetch_assoc($result)) {
-                    $day = (int)$row['dia'];
-                    $data[$day - 1] = (float)$row['total']; // -1 porque el array empieza en 0
+            $mesesEs = [
+                1 => 'Enero', 2 => 'Febrero', 3 => 'Marzo', 4 => 'Abril',
+                5 => 'Mayo', 6 => 'Junio', 7 => 'Julio', 8 => 'Agosto',
+                9 => 'Septiembre', 10 => 'Octubre', 11 => 'Noviembre', 12 => 'Diciembre'
+            ];
+            $result = $conexion->query(
+                'SELECT DAY(fecha_compra) AS dia, COALESCE(SUM(monto), 0) AS total
+                 FROM compras
+                 WHERE MONTH(fecha_compra) = MONTH(CURDATE())
+                   AND YEAR(fecha_compra) = YEAR(CURDATE())
+                 GROUP BY DAY(fecha_compra)
+                 ORDER BY dia'
+            );
+
+            $daysInMonth = (int)date('t');
+            $labels = range(1, $daysInMonth);
+            $data = array_fill(0, $daysInMonth, 0);
+
+            while ($row = $result->fetch_assoc()) {
+                $day = (int)$row['dia'];
+                if ($day >= 1 && $day <= $daysInMonth) {
+                    $data[$day - 1] = (float)$row['total'];
                 }
             }
-            
+
+            $nombreMes = $mesesEs[(int)date('n')] ?? date('F');
             $response = [
                 'labels' => $labels,
                 'data' => $data,
-                'title' => 'Ganancias por Día - ' . date('F Y')
+                'title' => 'Ganancias por Día - ' . $nombreMes . ' ' . date('Y')
             ];
             break;
 
         default:
-            throw new Exception("Período no válido");
+            sendJsonResponse(['success' => false, 'error' => 'Período no válido.'], 400);
     }
 
-    echo json_encode([
-        'success' => true,
-        'chart' => $response
-    ]);
-
-} catch (Exception $e) {
-    echo json_encode([
-        'success' => false,
-        'error' => $e->getMessage()
-    ]);
+    sendJsonResponse(['success' => true, 'chart' => $response]);
+} catch (Throwable $e) {
+    error_log('Error en chart-data.php: ' . $e->getMessage());
+    sendJsonResponse(['success' => false, 'error' => 'Error interno del servidor.'], 500);
 }
-?>

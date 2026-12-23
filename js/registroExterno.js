@@ -104,13 +104,12 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 function validateCedula(cedula) {
     const c = cedula.replace(/[\s-]/g, '');
-    return /^\d{9}$/.test(c); // Solo revisa que sean 9 dígitos
+    return /^\d{8,15}$/.test(c);
 }
-
 
     function validatePhone(phone) {
         const p = phone.replace(/[\s-]/g,'');
-        return /^\d{8}$/.test(p);
+        return /^\d{8,15}$/.test(p);
     }
 
     function validateName(name) {
@@ -284,8 +283,8 @@ window.clearForm = function() {
         }
     });
 
-    // También puedes agregar listeners para limpiar error mientras se escribe
-    [cedulaInput, nombreInput, telefonoInput, lugarOrigenInput, otraAlergiaInput, gustosEspecialesInput, birthDaySelect, birthMonthSelect].forEach(input => {
+    // Listeners para limpiar errores mientras se escribe o selecciona
+    [cedulaInput, nombreInput, telefonoInput, lugarOrigenInput, otraAlergiaInput, gustosEspecialesInput].forEach(input => {
         input.addEventListener('input', () => {
             const errorEl = document.getElementById(input.id + 'Error');
             if (errorEl) {
@@ -294,55 +293,10 @@ window.clearForm = function() {
             }
         });
     });
+    [birthDaySelect, birthMonthSelect].forEach(select => {
+        select.addEventListener('change', () => {
+            select.classList.remove('error');
+            if (birthdayError) birthdayError.textContent = '';
+        });
+    });
 });
-
-// Función para salir del sistema - Cierra la ventana directamente
-function exitApplication() {
-    const confirmExit = confirm(
-        '¿Está seguro que desea salir del sistema?\n\n' +
-        'Se cerrará esta ventana del navegador completamente.'
-    );
-    
-    if (confirmExit) {
-        // Múltiples intentos para cerrar la ventana
-        try {
-            // Método 1: Cerrar ventana directamente
-            window.close();
-            
-            // Método 2: Si es una ventana popup o abierta con JavaScript
-            self.close();
-            
-            // Método 3: Para ventanas parent
-            if (window.parent && window.parent !== window) {
-                window.parent.close();
-            }
-            
-            // Método 4: Usando top window
-            if (window.top && window.top !== window) {
-                window.top.close();
-            }
-            
-        } catch (error) {
-            // Intentando cerrar ventana (eliminar en producción)
-        }
-        
-        // Si no se puede cerrar programáticamente, usar métodos alternativos
-        setTimeout(() => {
-            try {
-                // Intentar cerrar con diferentes métodos
-                window.open('', '_self').close();
-                window.opener = null;
-                window.open('', '_self');
-                window.close();
-                
-                // Último recurso: navegar a about:blank y cerrar
-                window.location.replace('about:blank');
-                window.close();
-                
-            } catch (e) {
-                // Si nada funciona, redirigir a una página que se cierre automáticamente
-                window.location.href = 'data:text/html,<html><head><title>Cerrando...</title></head><body><script>window.close();setTimeout(function(){window.location.href="about:blank"},100);</script><h1 style="text-align:center;margin-top:200px;font-family:Arial;">Cerrando ventana...</h1></body></html>';
-            }
-        }, 200);
-    }
-}

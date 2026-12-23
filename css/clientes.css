@@ -5,10 +5,10 @@
    * Incluye variables globales, estructura base, cabecera, formularios, tablas, acciones, modales, historial y responsividad.
    */
 :root {
-  --gold-primary: #f9c41f;
-  --gold-light: #fdd147;
-  --gold-dark: #d4a117;
-  --gold-ultralight: #fef9e8;
+  --gold-primary: #1f1b18;
+  --gold-light: #332b24;
+  --gold-dark: #141210;
+  --gold-ultralight: #f6efe2;
   --silver-primary: #c0c0c0;
   --silver-light: #e0e0e0;
   --silver-dark: #a0a0a0;
@@ -115,7 +115,16 @@ body {
 
 .logo:hover {
   color: var(--gold-ultralight);
-  transform: scale(0.02);
+  transform: scale(1.03);
+}
+
+.logo img,
+img.logo {
+  width: 84px;
+  height: 84px;
+  object-fit: cover;
+  border-radius: 50%;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
 }
 
 .logo i {
@@ -149,7 +158,7 @@ body {
 
 .btn-back:hover {
   background: linear-gradient(135deg, var(--gold-light), var(--gold-primary));
-  box-shadow: 0 6px 20px rgba(249, 196, 31, 0.4);
+  box-shadow: 0 6px 20px rgba(31, 27, 24, 0.35);
   transform: translateY(-2px);
 }
 
@@ -447,7 +456,7 @@ body {
 .btn-save:hover {
   background: linear-gradient(135deg, var(--gold-light), var(--gold-primary));
   transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(249, 196, 31, 0.4);
+  box-shadow: 0 6px 20px rgba(31, 27, 24, 0.35);
 }
 
 .btn-clear {
@@ -1326,7 +1335,7 @@ td:nth-child(8) .cell-content::-webkit-scrollbar-thumb:hover {
 /* Botón de cambio en la tabla */
 .btn-change-card {
     background-color: var(--gold-light);
-    color: var(--text-dark);
+    color: var(--text-light);
     border: none;
     padding: 6px 12px;
     border-radius: var(--border-radius-small);
@@ -1466,7 +1475,7 @@ td:nth-child(8) .cell-content::-webkit-scrollbar-thumb:hover {
 .btn-historial-cambios.action-btn {
   background: rgba(255, 255, 255, 0.9) !important;
   border: 1px solid rgba(249, 196, 31, 0.4) !important;
-  color: #d4a117 !important;
+  color: #e89624 !important;
   /* =========================================================
     HISTORIAL DE CAMBIOS Y MENSAJES DE ESTADO
     ========================================================= */
@@ -1485,8 +1494,8 @@ td:nth-child(8) .cell-content::-webkit-scrollbar-thumb:hover {
 }
 
 .btn-historial-cambios.action-btn:hover {
-  background: linear-gradient(135deg, #f9c41f, #fdd147) !important;
-  border-color: #f9c41f !important;
+  background: linear-gradient(135deg, #1f1b18, #332b24) !important;
+  border-color: #e89624 !important;
   color: white !important;
   transform: translateY(-2px) !important;
   box-shadow: 0 4px 12px rgba(249, 196, 31, 0.3) !important;

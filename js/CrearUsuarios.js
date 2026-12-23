@@ -34,13 +34,20 @@ document.addEventListener("DOMContentLoaded", () => {
   const togglePasswordBtn = document.querySelector(".toggle-password");
 
 
-// Verificar usuario autenticado
-const currentUserStr = localStorage.getItem("currentUser");
-if (!currentUserStr) {
-  window.location.href = "MenuPrincipal.html";
-  return;
-}
-const currentUser = JSON.parse(currentUserStr);
+    // Verificar usuario autenticado
+    const currentUserStr = localStorage.getItem("currentUser");
+    if (!currentUserStr) {
+      window.location.href = "autenticacion.html";
+      return;
+    }
+    let currentUser;
+    try {
+      currentUser = JSON.parse(currentUserStr);
+    } catch {
+      localStorage.removeItem("currentUser");
+      window.location.href = "autenticacion.html";
+      return;
+    }
 
 // Cargar información del usuario actual
 const loadUserData = async () => {
@@ -52,6 +59,11 @@ const loadUserData = async () => {
     });
     
       
+      if (response.status === 401) {
+        localStorage.removeItem("currentUser");
+        window.location.href = "autenticacion.html";
+        return;
+      }
       if (!response.ok) throw new Error("Error en la respuesta del servidor");
       
       const data = await response.json();
@@ -89,9 +101,10 @@ const loadUserData = async () => {
   createUserBtn.dataset.originalHtml = createUserBtn.innerHTML;
   clearUserBtn.dataset.originalHtml = clearUserBtn.innerHTML;
 
-  const showError = (element, message) => {
+    const showError = (element, message) => {
     if (element) {
-      element.textContent = message;
+      const target = element === formError && formErrorText ? formErrorText : element;
+      target.textContent = message;
       element.style.display = message ? "block" : "none";
       if (element.parentElement) {
         element.parentElement.classList.toggle("has-error", !!message);

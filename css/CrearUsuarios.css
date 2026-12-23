@@ -9,10 +9,10 @@
     VARIABLES GLOBALES
   ============================= */
 :root {
-  --gold-primary: #f9c41f;
-  --gold-light: #fdd147;
-  --gold-dark: #d4a117;
-  --gold-ultralight: #fef9e8;
+  --gold-primary: #1f1b18;
+  --gold-light: #332b24;
+  --gold-dark: #141210;
+  --gold-ultralight: #f6efe2;
   --silver-primary: #c0c0c0;
   --silver-light: #e0e0e0;
   --silver-dark: #a0a0a0;
@@ -132,6 +132,14 @@ body {
 .logo:hover {
   color: var(--gold-ultralight);
   transform: scale(1.02);
+}
+
+.logo img {
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: 50%;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
 }
 
 .logo i {

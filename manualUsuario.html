@@ -1,6 +1,6 @@
 <!--
   manualUsuario.html
-  Manual de usuario y administración del sistema VIP CRM Bastos.
+  Manual de usuario y administración del sistema VIP CRM Sabor Romeño.
   Incluye guía de uso, requisitos, instalación, solución de problemas y soporte.
   Estructura profesional y comentarios para facilitar el mantenimiento.
 -->
@@ -9,16 +9,16 @@
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Manual VIP CRM Bastos</title>
+  <title>Manual VIP CRM Sabor Romeño</title>
 
   <!-- Fuente igual que la app -->
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
 
   <style>
     :root{
-      --primary-dark:#f9c41f;
-      --primary-light:#fdd147;
-      --secondary:#5C6BC0;
+      --primary-dark:#1f1b18;
+      --primary-light:#332b24;
+      --secondary:#e89624;
       --light:#FAFAFA;
       --dark:#333333;
       --gray:#e0e0e0;
@@ -56,21 +56,22 @@
     /* Header hero */
     .header{
       background:linear-gradient(135deg,var(--primary-dark),var(--primary-light));
-      color:#333;
+      color:#f6efe2;
       padding:34px 26px;
       border-radius:24px;
       margin-bottom:26px;
       box-shadow:var(--shadow);
       position:relative;overflow:hidden;isolation:isolate;
+      border-bottom:4px solid var(--secondary);
     }
     .header::after{
       content:"";position:absolute;inset:-20% -10% auto auto;
       width:340px;height:340px;border-radius:50%;
-      background:radial-gradient(circle at center, rgba(255,255,255,.35), transparent 60%);
+      background:radial-gradient(circle at center, rgba(232,150,36,.28), transparent 60%);
       filter:blur(8px);z-index:-1;transform:translate(10%,-20%);
     }
-    .header h1{font-weight:700;font-size:2.2rem;color:#333;letter-spacing:.3px}
-    .header p{margin-top:8px;font-weight:500;color:#4a4a4a;opacity:.9}
+    .header h1{font-weight:700;font-size:2.2rem;color:#f6efe2;letter-spacing:.3px}
+    .header p{margin-top:8px;font-weight:500;color:#e6d5b8;opacity:.95}
 
     /* Tabs */
     .nav-tabs{
@@ -86,7 +87,7 @@
     .nav-tab:hover{transform:translateY(-2px);border-color:var(--primary-dark)}
     .nav-tab.active{
       background:linear-gradient(135deg,var(--primary-dark),var(--primary-light));
-      color:#333;border-color:transparent;transform:translateY(-2px)
+      color:#f6efe2;border-color:var(--secondary);transform:translateY(-2px)
     }
 
     /* Secciones / tarjetas */
@@ -213,7 +214,7 @@
     Sección principal con título y subtítulo del manual.
   -->
     <div class="header">
-      <h1>VIP CRM Bastos</h1>
+      <h1>VIP CRM Sabor Romeño</h1>
       <p>Manual de Usuario y Administración</p>
     </div>
 
@@ -238,7 +239,7 @@
   -->
     <div id="intro" class="content-section active">
       <h2>Introducción</h2>
-      <p>Este manual explica cómo instalar, configurar y utilizar el sistema VIP CRM Bastos, una herramienta completa para la gestión de clientes VIP.</p>
+      <p>Este manual explica cómo instalar, configurar y utilizar el sistema VIP CRM Sabor Romeño, una herramienta completa para la gestión de clientes VIP.</p>
       <div class="info-grid">
         <div class="info-card"><h4>👤 Usuario Final</h4><p>Personas que usan el sistema para registrar y consultar información de clientes.</p></div>
         <div class="info-card"><h4>🔧 Propietario/Administrador</h4><p>Persona encargada de la instalación, configuración y mantenimiento del sistema.</p></div>
@@ -258,21 +259,21 @@
 
       <h3>⚙️ Configuración del Servidor</h3>
       <ol class="steps-list">
-        <li>Encender el servidor xenservergrupo3</li>
-        <li>Acceder a la máquina virtual Windows mediante XenCenter o Escritorio remoto (RDP)</li>
-        <li>Verificar que Apache y MySQL estén activos en XAMPP</li>
+        <li>Abrir XAMPP y verificar que Apache y MySQL estén activos</li>
+        <li>Copiar <code>conexion/global.example.php</code> a <code>conexion/global.php</code></li>
+        <li>Configurar tus credenciales locales de MySQL</li>
       </ol>
 
       <h3>🗄️ Base de Datos</h3>
       <ol class="steps-list">
         <li>Abrir SQLYog</li>
         <li>Conectarse con las credenciales proporcionadas</li>
-        <li>Importar el archivo crm_bastos.sql</li>
+        <li>Importar el archivo database/schema.sql (y opcionalmente database/seed_demo.sql)</li>
       </ol>
 
       <div class="credentials-box">
-        <h4>Credenciales de Base de Datos:</h4>
-        <p>Usuario: Grupo3<br>Contraseña: admin1234*<br>Puerto: 3306</p>
+        <h4>Configuración de Base de Datos:</h4>
+        <p>Base de datos: crm_sabor_romeno<br>Usuario local: definido en conexion/global.php<br>Puerto: 3306</p>
       </div>
 
       <h3>📁 Archivos del Sistema</h3>
@@ -282,9 +283,10 @@
       </ol>
 
       <div class="highlight">
-        <strong>URLs de Acceso</strong><br>
-        Login: http://10.50.80.215/proyectosistemaweb/autenticacion.html<br>
-        Registro Cliente Externo: http://10.50.80.215/proyectosistemaweb/registroclienteexterno.html
+        <strong>URLs de Acceso Local</strong><br>
+        Login: http://localhost/ProyectoSistemaWeb/autenticacion.html<br>
+        Registro Cliente Externo: http://localhost/ProyectoSistemaWeb/RegistroClienteExterno.html<br>
+        Página Informativa VIP: http://localhost/ProyectoSistemaWeb/informativa.html
       </div>
     </div>
 
@@ -295,8 +297,8 @@
       <p>Ingresar usuario y contraseña según el rol asignado.</p>
 
       <div class="credentials-box">
-        <h4>Usuario Administrador:</h4>
-        <p>Usuario: admin<br>Contraseña: 123456<br><em>→ Acceso completo a todas las funciones</em></p>
+        <h4>Usuario Demo (tras importar seed_demo.sql):</h4>
+        <p>Consulta las credenciales de demostración en el archivo <code>README.md</code>.<br><em>→ Recuerda cambiarlas antes de desplegar en producción</em></p>
       </div>
 
       <h3>👤 Funciones de Usuario Final</h3>
@@ -338,52 +340,8 @@
 
     <div id="videos" class="content-section">
       <div class="video-section">
-        <h2>📹 Videos Tutoriales</h2>
-        <p>Aprende a usar el sistema con estos videos demostrativos:</p>
-
-        <div class="video-grid">
-          <div class="video-card">
-            <h3>Dashboard</h3>
-            <p>Funcionamiento completo del panel principal de control</p>
-            <a href="https://youtu.be/fZJ6Z1_ctmQ" target="_blank" class="video-btn">Ver Video</a>
-          </div>
-
-          <div class="video-card">
-            <h3>Gestión Clientes VIP</h3>
-            <p>Como registrar, editar y gestionar clientes VIP</p>
-            <a href="https://youtu.be/IuTrLDMcp2c" target="_blank" class="video-btn">Ver Video</a>
-          </div>
-
-          <div class="video-card">
-            <h3>Acciones de Gestión</h3>
-            <p>Operaciones avanzadas y funciones especiales</p>
-            <a href="https://youtu.be/54PauX4vpKA" target="_blank" class="video-btn">Ver Video</a>
-          </div>
-
-          <div class="video-card">
-            <h3>Gestión Clientes Externo</h3>
-            <p>Registro y gestión de clientes externos</p>
-            <a href="https://youtu.be/3lsCujKulYA" target="_blank" class="video-btn">Ver Video</a>
-          </div>
-
-          <div class="video-card">
-            <h3>Editar mi Perfil</h3>
-            <p>Cómo editar tu perfil de usuario en el sistema</p>
-            <a href="https://youtu.be/yBTBVu4UOfY" target="_blank" class="video-btn">Ver Video</a>
-          </div>
-
-          <div class="video-card">
-            <h3>Sistema Tarjetas</h3>
-            <p>Gestión y administración de tarjetas VIP</p>
-            <a href="https://youtu.be/3lsCujKulYA" target="_blank" class="video-btn">Ver Video</a>
-          </div>
-
-          <div class="video-card">
-            <h3>Administrar Perfil (Propietario)</h3>
-            <p>Gestión avanzada del perfil de propietario</p>
-            <a href="https://youtu.be/0xC68Qfj5PQ" target="_blank" class="video-btn">Ver Video</a>
-          </div>
-        </div>
+        <h2>📹 Recorrido del Sistema</h2>
+        <p>Para proteger la privacidad del entorno de demostración, agrega aquí tus propios videos o capturas de pantalla antes de publicar una instancia productiva.</p>
       </div>
     </div>
 
@@ -392,9 +350,8 @@
       <div class="contact-card">
         <h3>📞 Contacto</h3>
         <div class="contact-info">
-          <p><strong>Desarrollador:</strong> Grupo 3</p>
-          <p><strong>Teléfono:</strong> +506 8519 8095</p>
-          <p><strong>Cargo:</strong> Project Manager</p>
+          <p><strong>Proyecto:</strong> Sabor Romeño CRM</p>
+          <p><strong>Soporte:</strong> Abrir un Issue en el repositorio de GitHub</p>
         </div>
       </div>
       <div class="info-card">

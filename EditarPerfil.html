@@ -1,6 +1,6 @@
 <!--
     EditarPerfil.html
-    Página para la edición y gestión del perfil de usuario en el CRM Bastos Restaurante.
+    Página para la edición y gestión del perfil de usuario en el CRM Sabor Romeño.
     Incluye formulario de edición, cambio de contraseña y eliminación de cuenta.
     Estructura profesional y comentarios para facilitar el mantenimiento.
 -->
@@ -9,7 +9,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Editar Perfil - Bastos Restaurante CRM</title>
+    <title>Editar Perfil - Sabor Romeño CRM</title>
     <link rel="stylesheet" href="./css/EditarPerfil.css">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
 </head>
@@ -28,7 +28,7 @@
                 </div>
                 
                 <div class="logo">
-                    <img src="img/LogoBastos-2025.png" width="150px" alt="Logo Bastos" />
+                    <img src="img/logo-sabor-romeno.jpg" alt="Logo Sabor Romeño" />
                 </div>
                 
                 <div class="current-user-info">
@@ -86,12 +86,8 @@
                             <label for="profileRole" class="form-label">
                                 <i class="fas fa-user-tag"></i> Rol del Usuario
                             </label>
-                            <select id="profileRole" class="form-input" required>
-                                <option value="">Selecciona un rol</option>
-                                <option value="Desarrollador">Desarrollador</option>
-                                <option value="Propietario">Propietario</option>
-                                <option value="Salonero">Salonero</option>
-                            </select>
+                            <input type="text" id="profileRole" class="form-input" readonly aria-readonly="true" />
+                            <small class="form-help">El rol solo puede ser modificado por un administrador</small>
                         </div>
                     </form>
 
@@ -119,7 +115,7 @@
         Pie de página con información de derechos, versión y estado del sistema.
     -->
   <div class="footer-content">
-    <p>© 2025 Bastos Restaurante - Todos los derechos reservados</p>
+    <p>© 2025 Sabor Romeño - Todos los derechos reservados</p>
     <div class="system-info">
       <span class="version">v2.1.0</span>
       <span class="status-indicator active">
@@ -128,8 +124,8 @@
     </div>
   </div>
 </footer>
-
-
+        </div>
+    </div>
 
         <!-- MODALES -->
         <!--
@@ -160,7 +156,6 @@
                 </button>
             </div>
         </div>
-    </div>
 
     <script src="./js/EditarPerfil.js"></script>
 </body>

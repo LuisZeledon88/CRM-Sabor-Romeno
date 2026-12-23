@@ -9,21 +9,21 @@
   VARIABLES GLOBALES
 ============================= */
 :root {
-  --gold-primary: #f9c41f;
-  --gold-light: #fdd147;
-  --gold-dark: #d4a117;
-  --gold-ultralight: #fef9e8;
-  --primary: #f9c41f;
-  --primary-dark: #d4a117;
-  --primary-light: #fef9e8;
-  --secondary: #2c3e50;
-  --light: #f9f9f9;
-  --dark: #333;
-  --gray: #e0e0e0;
+  --gold-primary: #1f1b18;
+  --gold-light: #332b24;
+  --gold-dark: #141210;
+  --gold-ultralight: #f6efe2;
+  --primary: #1f1b18;
+  --primary-dark: #332b24;
+  --primary-light: #f6efe2;
+  --secondary: #e89624;
+  --light: #f9f7f3;
+  --dark: #1f1b18;
+  --gray: #e0dad0;
   --success: #28a745;
   --danger: #dc3545;
-  --warning: #ffc107;
-  --info: #f9c41f;
+  --warning: #e89624;
+  --info: #e89624;
   --radius: 8px;
   --border-radius-small: 8px;
   --shadow: 0 4px 12px rgba(0, 0, 0, 0.1);

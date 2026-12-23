@@ -1,0 +1,28 @@
+# Configuración local con credenciales reales
+conexion/global.php
+.env
+.env.*
+
+# Logs de depuración
+*.log
+php/debug.log
+
+# Archivos privados / binarios locales excluidos del repo público
+pdf/
+img/LogoBastos-2025.png
+img/qr-code.png
+
+# Editor / IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Sistema operativo
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Dependencias (en caso de agregarse en el futuro)
+vendor/
+node_modules/

@@ -2,102 +2,114 @@
 /**
  * compras.php
  *
- * Script backend para la gestión de compras asociadas a clientes VIP.
- *
- * Funcionalidad principal:
- * - Registro, edición y eliminación de compras
- * - Manejo de respuestas JSON para frontend
+ * Gestión CRUD de compras asociadas a clientes VIP (requiere sesión iniciada).
  */
-require_once '../conexion/conexion.php';
-header('Content-Type: application/json');
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $action = $_POST['action'] ?? '';
+require_once __DIR__ . '/../conexion/conexion.php';
+require_once __DIR__ . '/auth.php';
+
+header('Content-Type: application/json; charset=UTF-8');
+
+try {
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+        sendJsonResponse(['success' => false, 'message' => 'Método no permitido'], 405);
+    }
+
+    requireAuth();
+
+    $action = limpiarTexto($_POST['action'] ?? '');
 
     if ($action === 'crear') {
-        $cedula_cliente = $_POST['cedula_cliente'] ?? '';
-        $monto = $_POST['monto'] ?? 0;
-        $fecha_compra = $_POST['fecha_compra'] ?? date('Y-m-d');
+        $cedulaCliente = limpiarTexto($_POST['cedula_cliente'] ?? '');
+        $monto = isset($_POST['monto']) ? (float)$_POST['monto'] : 0;
+        $fechaCompra = limpiarTexto($_POST['fecha_compra'] ?? date('Y-m-d'));
 
-        if (!$cedula_cliente || !$monto || !$fecha_compra) {
-            echo json_encode(['success' => false, 'message' => 'Datos incompletos.']);
-            exit;
+        if ($cedulaCliente === '' || $monto <= 0 || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $fechaCompra)) {
+            sendJsonResponse(['success' => false, 'message' => 'Datos inválidos o incompletos.'], 400);
         }
 
-        $stmt = $conexion->prepare("INSERT INTO compras (cedula_cliente, monto, fecha_compra) VALUES (?, ?, ?)");
-        $stmt->bind_param("sds", $cedula_cliente, $monto, $fecha_compra);
-        $success = $stmt->execute();
+        // Confirmar que el cliente exista
+        $checkStmt = $conexion->prepare('SELECT cedula FROM clientes_vip WHERE cedula = ? LIMIT 1');
+        $checkStmt->bind_param('s', $cedulaCliente);
+        $checkStmt->execute();
+        $existe = $checkStmt->get_result()->num_rows > 0;
+        $checkStmt->close();
 
-        echo json_encode([
-            'success' => $success,
-            'message' => $success ? 'Compra registrada correctamente' : 'Error al registrar: ' . $stmt->error
-        ]);
+        if (!$existe) {
+            sendJsonResponse(['success' => false, 'message' => 'El cliente no existe.'], 404);
+        }
+
+        $stmt = $conexion->prepare('INSERT INTO compras (cedula_cliente, monto, fecha_compra) VALUES (?, ?, ?)');
+        $stmt->bind_param('sds', $cedulaCliente, $monto, $fechaCompra);
+        $stmt->execute();
+        $newId = $conexion->insert_id;
         $stmt->close();
+
+        sendJsonResponse([
+            'success' => true,
+            'message' => 'Compra registrada correctamente',
+            'id' => $newId
+        ], 201);
+
     } elseif ($action === 'editar') {
-        $id_compra = $_POST['id_compra'] ?? '';
-        $monto = $_POST['monto'] ?? 0;
-        $fecha_compra = $_POST['fecha_compra'] ?? '';
+        $idCompra = (int)($_POST['id_compra'] ?? 0);
+        $monto = isset($_POST['monto']) ? (float)$_POST['monto'] : 0;
+        $fechaCompra = limpiarTexto($_POST['fecha_compra'] ?? '');
 
-        if (!$id_compra || !$monto || !$fecha_compra) {
-            echo json_encode(['success' => false, 'message' => 'Datos incompletos para editar.']);
-            exit;
+        if ($idCompra <= 0 || $monto <= 0 || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $fechaCompra)) {
+            sendJsonResponse(['success' => false, 'message' => 'Datos inválidos para editar.'], 400);
         }
 
-        $stmt = $conexion->prepare("UPDATE compras SET monto = ?, fecha_compra = ? WHERE id_compra = ?");
-        $stmt->bind_param("dsi", $monto, $fecha_compra, $id_compra);
-        $success = $stmt->execute();
-
-        echo json_encode([
-            'success' => $success,
-            'message' => $success ? 'Compra actualizada correctamente' : 'Error al editar: ' . $stmt->error
-        ]);
+        $stmt = $conexion->prepare('UPDATE compras SET monto = ?, fecha_compra = ? WHERE id_compra = ?');
+        $stmt->bind_param('dsi', $monto, $fechaCompra, $idCompra);
+        $stmt->execute();
         $stmt->close();
+
+        sendJsonResponse(['success' => true, 'message' => 'Compra actualizada correctamente']);
+
     } elseif ($action === 'eliminar') {
-        $id_compra = $_POST['id_compra'] ?? '';
-
-        if (!$id_compra) {
-            echo json_encode(['success' => false, 'message' => 'ID de compra requerido.']);
-            exit;
+        $idCompra = (int)($_POST['id_compra'] ?? 0);
+        if ($idCompra <= 0) {
+            sendJsonResponse(['success' => false, 'message' => 'ID de compra inválido.'], 400);
         }
 
-        $stmt = $conexion->prepare("DELETE FROM compras WHERE id_compra = ?");
-        $stmt->bind_param("i", $id_compra);
-        $success = $stmt->execute();
-
-        echo json_encode([
-            'success' => $success,
-            'message' => $success ? 'Compra eliminada correctamente' : 'Error al eliminar: ' . $stmt->error
-        ]);
+        $stmt = $conexion->prepare('DELETE FROM compras WHERE id_compra = ?');
+        $stmt->bind_param('i', $idCompra);
+        $stmt->execute();
+        $deleted = $stmt->affected_rows > 0;
         $stmt->close();
-    } elseif ($action === 'ver') {
-        $cedula = $_POST['cedula'] ?? '';
 
-        if (!$cedula) {
-            echo json_encode(['success' => false, 'message' => 'Cédula requerida']);
-            exit;
+        if (!$deleted) {
+            sendJsonResponse(['success' => false, 'message' => 'Compra no encontrada.'], 404);
         }
 
-        $stmt = $conexion->prepare("SELECT id_compra, monto, fecha_compra FROM compras WHERE cedula_cliente = ? ORDER BY fecha_compra DESC");
-        $stmt->bind_param("s", $cedula);
+        sendJsonResponse(['success' => true, 'message' => 'Compra eliminada correctamente']);
+
+    } elseif ($action === 'ver') {
+        $cedula = limpiarTexto($_POST['cedula'] ?? '');
+        if ($cedula === '') {
+            sendJsonResponse(['success' => false, 'message' => 'Cédula requerida'], 400);
+        }
+
+        $stmt = $conexion->prepare('SELECT id_compra, monto, fecha_compra FROM compras WHERE cedula_cliente = ? ORDER BY fecha_compra DESC, id_compra DESC');
+        $stmt->bind_param('s', $cedula);
         $stmt->execute();
         $result = $stmt->get_result();
 
         $compras = [];
-        $total = 0;
-
+        $total = 0.0;
         while ($row = $result->fetch_assoc()) {
             $compras[] = $row;
-            $total += floatval($row['monto']);
+            $total += (float)$row['monto'];
         }
-
-        echo json_encode(['success' => true, 'compras' => $compras, 'total' => $total]);
-
         $stmt->close();
-    } else {
-        echo json_encode(['success' => false, 'message' => 'Acción no válida']);
-    }
 
-    $conexion->close();
-} else {
-    echo json_encode(['success' => false, 'message' => 'Método no permitido']);
+        sendJsonResponse(['success' => true, 'compras' => $compras, 'total' => $total]);
+
+    } else {
+        sendJsonResponse(['success' => false, 'message' => 'Acción no válida'], 400);
+    }
+} catch (Throwable $e) {
+    error_log('Error en compras.php: ' . $e->getMessage());
+    sendJsonResponse(['success' => false, 'message' => 'Error interno del servidor'], 500);
 }

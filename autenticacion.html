@@ -1,6 +1,6 @@
 <!--
     autenticacion.html
-    Página de autenticación y acceso seguro al sistema CRM Bastos Restaurante.
+    Página de autenticación y acceso seguro al sistema CRM Sabor Romeño.
     Incluye formulario de login, recuperación de contraseña y perfil de usuario.
     Estructura profesional y comentarios para facilitar el mantenimiento.
 -->
@@ -10,7 +10,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Autenticación - Bastos Restaurante CRM</title>
+    <title>Autenticación - Sabor Romeño CRM</title>
     <link rel="stylesheet" href="css/autenticacion.css">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
 </head>
@@ -38,7 +38,7 @@
             -->
             <div class="auth-header">
                 <div class="logo">
-                    <img src="img/LogoBastos-2025.png" width="150px" alt="Logo Bastos" />
+                    <img src="img/logo-sabor-romeno.jpg" alt="Logo Sabor Romeño" />
                 </div>
 
                 <div class="auth-badge">
@@ -201,7 +201,7 @@
                 Pie de página con información de derechos, versión y estado del sistema.
             -->
             <div class="system-info">
-                <p>© 2025 Bastos Restaurante - Sistema CRM</p>
+                <p>© 2025 Sabor Romeño - Sistema CRM</p>
                 <div class="version-info">
                     <span>v2.1.0</span>
                     <span class="status-indicator">
@@ -211,65 +211,6 @@
                 </div>
             </div>
         </div>
-    </div>
-
-    <!-- Recovery Modal -->
-    <!--
-        Modal para recuperación de contraseña por email o usuario.
-    -->
-    <div class="modal" id="recoveryModal" style="display: none;">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h3>
-                    <i class="fas fa-key"></i>
-                    Recuperar Contraseña
-                </h3>
-                <button class="modal-close" id="closeRecoveryModal">
-                    <i class="fas fa-times"></i>
-                </button>
-            </div>
-            <div class="modal-body">
-                <p>Ingresa tu usuario o correo electrónico para recibir instrucciones de recuperación.</p>
-                <form id="recoveryForm">
-                    <div class="form-group">
-                        <label for="recoveryEmail" class="form-label">
-                            <i class="fas fa-envelope"></i>
-                            Email o Usuario
-                        </label>
-                        <input type="text" id="recoveryEmail" name="recoveryEmail" class="form-input"
-                            placeholder="usuario@ejemplo.com" required>
-                    </div>
-                    <div class="modal-actions">
-                        <button type="button" class="btn-secondary" id="cancelRecovery">
-                            Cancelar
-                        </button>
-                        <button type="submit" class="btn-primary">
-                            <i class="fas fa-paper-plane"></i>
-                            Enviar Instrucciones
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-
-    <!-- Success Modal -->
-    <!--
-        Modal para mostrar confirmación tras una operación exitosa.
-    -->
-    <div class="modal" id="successModal" style="display: none;">
-        <div class="modal-content success-modal">
-            <div class="success-icon">
-                <i class="fas fa-check-circle"></i>
-            </div>
-            <h3 id="successTitle">¡Operación Exitosa!</h3>
-            <p id="successMessage">Acceso autorizado correctamente</p>
-            <button class="btn-primary" id="continueBtn">
-                <i class="fas fa-arrow-right"></i>
-                Continuar
-            </button>
-        </div>
-    </div>
     </div>
 
     <script src="js/autenticacion.js"></script>

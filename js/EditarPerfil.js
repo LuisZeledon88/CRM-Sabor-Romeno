@@ -43,13 +43,18 @@ document.addEventListener("DOMContentLoaded", () => {
         body: `action=obtener_usuarios&id=${encodeURIComponent(currentUser.id)}`
     })
     .then((res) => {
+        if (res.status === 401) {
+            localStorage.removeItem("currentUser");
+            window.location.href = "autenticacion.html";
+            return null;
+        }
         if (!res.ok) {
             throw new Error(`Error HTTP! Estado: ${res.status}`);
         }
         return res.json();
     })
     .then((data) => {
-    // Respuesta del servidor recibida (eliminar en producción)
+        if (!data) return;
         if (data.success && data.data && data.data.length > 0) {
             const user = data.data[0];
             currentUserName.textContent = user.nombre || "Sin nombre";
@@ -83,15 +88,13 @@ document.addEventListener("DOMContentLoaded", () => {
         const newRole = profileRole.value;
 
         if (!newName || newName.length < 2) return showErrorModal("Error", "Nombre inválido.");
-        if (!newEmail || !newEmail.includes("@")) return showErrorModal("Error", "Correo inválido.");
-        if (newPassword && newPassword.length < 6) return showErrorModal("Error", "Contraseña muy corta.");
-        if (!newRole) return showErrorModal("Error", "El rol es obligatorio.");
+        if (!newEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) return showErrorModal("Error", "Correo inválido.");
+        if (newPassword && newPassword.length < 8) return showErrorModal("Error", "La contraseña debe tener al menos 8 caracteres.");
 
         const formData = new URLSearchParams();
         formData.append("action", "editar_usuario");
         formData.append("id", currentUser.id);
         formData.append("nombre", newName);
-        formData.append("rol", newRole);
         formData.append("correo", newEmail);
         if (newPassword) formData.append("contrasena", newPassword);
 
@@ -101,15 +104,20 @@ document.addEventListener("DOMContentLoaded", () => {
                 headers: { "Content-Type": "application/x-www-form-urlencoded" },
                 body: formData.toString()
             });
-            if (!response.ok) throw new Error(`Error HTTP! Estado: ${response.status}`);
+            if (response.status === 401) {
+                localStorage.removeItem("currentUser");
+                window.location.href = "autenticacion.html";
+                return;
+            }
             const data = await response.json();
 
             if (data.success) {
                 showSuccessModal("Perfil Actualizado", "Los cambios se guardaron correctamente.");
                 profilePassword.value = "";
-                localStorage.setItem("currentUser", JSON.stringify({ id: currentUser.id, nombre: newName, rol: newRole }));
+                const updatedUser = data.data || { ...currentUser, nombre: newName, correo: newEmail, rol: newRole };
+                localStorage.setItem("currentUser", JSON.stringify({ ...updatedUser, timestamp: Date.now() }));
             } else {
-                showErrorModal("Error", data.message || "Error al actualizar. Acción 'editar_usuario' no soportada.");
+                showErrorModal("Error", data.message || "Error al actualizar el perfil.");
             }
         } catch (error) {
             console.error("Error de fetch:", error);

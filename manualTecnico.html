@@ -1,15 +1,14 @@
-verificado<!--
+<!--
   manualTecnico.html
-  Manual técnico del sistema CRM Bastos.
+  Manual técnico del sistema CRM Sabor Romeño.
   Incluye arquitectura, despliegue, módulos, usuarios y stack tecnológico.
-  Estructura profesional y comentarios para facilitar el mantenimiento.
 -->
 <!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>CRM Bastos - Manual Técnico</title>
+  <title>CRM Sabor Romeño - Manual Técnico</title>
 
   <!-- Fuente igual que la app -->
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
@@ -17,9 +16,9 @@ verificado<!--
   <style>
     :root{
       /* Paleta alineada a MenuPrincipal.css */
-      --primary-dark:#f9c41f;
-      --primary-light:#fdd147;
-      --secondary:#5C6BC0;
+      --primary-dark:#1f1b18;
+      --primary-light:#332b24;
+      --secondary:#e89624;
       --light:#FAFAFA;
       --dark:#333333;
       --gray:#e0e0e0;
@@ -63,7 +62,7 @@ verificado<!--
     /* Header hero */
     .header{
       background:linear-gradient(135deg,var(--primary-dark),var(--primary-light));
-      color:#333;
+      color:#f6efe2;
       padding:34px 26px;
       border-radius:24px;
       margin-bottom:26px;
@@ -71,20 +70,21 @@ verificado<!--
       position:relative;
       overflow:hidden;
       isolation:isolate;
+      border-bottom:4px solid var(--secondary);
     }
     .header::after{
       content:"";
       position:absolute; inset:-20% -10% auto auto;
       width:340px;height:340px; border-radius:50%;
-      background:radial-gradient(circle at center, rgba(255,255,255,.35), transparent 60%);
+      background:radial-gradient(circle at center, rgba(232,150,36,.28), transparent 60%);
       filter:blur(8px); z-index:-1;
       transform:translate(10%, -20%);
     }
     .header h1{
-      font-weight:700; font-size:2.2rem; color:#333; letter-spacing:.3px;
+      font-weight:700; font-size:2.2rem; color:#f6efe2; letter-spacing:.3px;
     }
     .header .subtitle{
-      margin-top:8px; font-weight:500; color:#4a4a4a; opacity:.9;
+      margin-top:8px; font-weight:500; color:#e6d5b8; opacity:.95;
     }
 
     /* Tabs (chips) */
@@ -180,7 +180,7 @@ verificado<!--
 
     .security-alert{
       background:#fff; color:#333; padding:16px; border-radius:12px; margin:16px 0;
-      text-align:center; font-weight:600; border:1px dashed #ffb300; box-shadow:var(--shadow-soft);
+      text-align:center; font-weight:600; border:1px dashed #e89624; box-shadow:var(--shadow-soft);
     }
 
     .code-block{
@@ -252,7 +252,7 @@ verificado<!--
     Sección principal con título y subtítulo del manual técnico.
   -->
     <div class="header">
-      <h1>CRM Bastos</h1>
+      <h1>CRM Sabor Romeño</h1>
       <p class="subtitle">Manual Técnico — Sistema de Gestión de Clientes VIP</p>
     </div>
 
@@ -276,8 +276,8 @@ verificado<!--
     <div id="executive" class="content-section active">
       <h2>📋 Resumen Ejecutivo</h2>
       <div class="summary-card">
-        <h3>🏢 CRM_Bastos</h3>
-        <p><strong>Sistema web integrado</strong> que combina frontend y backend en una sola carpeta, ejecutándose en VM Windows bajo XenServer. Utiliza Apache como servidor web y MySQL como base de datos.</p>
+        <h3>🏢 Sabor Romeño CRM</h3>
+        <p><strong>Sistema web integrado</strong> que combina frontend y backend en una sola aplicación PHP + MySQL, ideal para ejecutarse en XAMPP, Apache o cualquier entorno LAMP/WAMP.</p>
       </div>
 
       <h3>🔧 Características Principales</h3>
@@ -303,10 +303,10 @@ verificado<!--
     <div id="server" class="content-section">
       <h2>🖥️ Entorno del Servidor</h2>
       <div class="server-info">
-        <h4>🏢 Servidor Físico</h4>
+        <h4>🏢 Servidor Local / Producción</h4>
         <div class="info-grid">
-          <div class="info-item"><strong>Nombre:</strong> xenservergrupo3<br><strong>Virtualización:</strong> Citrix XenServer<br><strong>IP:</strong> 10.50.80.208</div>
-          <div class="info-item"><strong>VM:</strong> Windows<br><strong>Servicios:</strong> Apache + MySQL<br><strong>Acceso:</strong> XenCenter/RDP</div>
+          <div class="info-item"><strong>Entorno:</strong> XAMPP / Apache + PHP 8+<br><strong>Base de datos:</strong> MySQL / MariaDB<br><strong>Host local:</strong> localhost</div>
+          <div class="info-item"><strong>Puerto HTTP:</strong> 80 / 443<br><strong>Puerto MySQL:</strong> 3306<br><strong>Configuración:</strong> conexion/global.php</div>
         </div>
       </div>
 
@@ -317,8 +317,8 @@ verificado<!--
       <div class="server-info">
         <h4>Credenciales MySQL</h4>
         <div class="info-grid">
-          <div class="info-item"><strong>BD:</strong> crm_bastos<br><strong>Usuario:</strong> Grupo3<br><strong>Puerto:</strong> 3306</div>
-          <div class="info-item"><strong>Contraseña:</strong> admin1234*<br><strong>Admin:</strong> SQLYog<br><strong>Ubicación:</strong> C:\xampp\htdocs\SistemaWeb</div>
+          <div class="info-item"><strong>BD:</strong> crm_sabor_romeno<br><strong>Usuario:</strong> root (local)<br><strong>Puerto:</strong> 3306</div>
+          <div class="info-item"><strong>Contraseña:</strong> ver global.example.php<br><strong>Codificación:</strong> utf8mb4<br><strong>Esquema:</strong> database/schema.sql</div>
         </div>
       </div>
 
@@ -330,9 +330,9 @@ verificado<!--
       <table class="users-table">
         <thead><tr><th>Usuario</th><th>Correo</th><th>Rol</th></tr></thead>
         <tbody>
-          <tr><td>Jean Carlos</td><td>jeancarlo@gmail.com</td><td><strong>Propietario</strong></td></tr>
-          <tr><td>Pablo</td><td>pablo@gmail.com</td><td><strong>Salonero</strong></td></tr>
-          <tr><td>Javier</td><td>javi@gmail.com</td><td><strong>Desarrollador</strong></td></tr>
+          <tr><td>Usuario Admin (Demo)</td><td>admin@sabor-romeno.example</td><td><strong>Propietario</strong></td></tr>
+          <tr><td>Usuario Salonero (Demo)</td><td>salonero@sabor-romeno.example</td><td><strong>Salonero</strong></td></tr>
+          <tr><td>Usuario Dev (Demo)</td><td>dev@sabor-romeno.example</td><td><strong>Desarrollador</strong></td></tr>
         </tbody>
       </table>
 
@@ -348,14 +348,14 @@ verificado<!--
       <h2>🚀 Guía de Despliegue</h2>
       <ol class="deployment-list">
         <li><strong>Instalar XAMPP</strong><br>Instalar XAMPP completo (Apache + MySQL + PHP) en la VM Windows</li>
-        <li><strong>Crear Base de Datos</strong><br>Crear BD <code>crm_bastos</code> y usuario <code>Grupo3</code> con permisos completos</li>
+        <li><strong>Crear Base de Datos</strong><br>Crear BD <code>crm_sabor_romeno</code> e importar <code>database/schema.sql</code></li>
         <li><strong>Importar Esquema</strong><br>Importar el esquema SQL y datos iniciales del sistema</li>
         <li><strong>Copiar Proyecto</strong><br>Copiar carpeta completa a <code>C:\xampp\htdocs\SistemaWeb</code></li>
         <li><strong>Verificar Puertos</strong><br>Comprobar que puertos 80, 443, 3306 estén abiertos</li>
         <li><strong>Probar URLs</strong><br>Verificar funcionamiento de autenticación y registro</li>
       </ol>
       <h3>🌐 URLs de Acceso</h3>
-      <div class="code-block"><strong>Autenticación:</strong><br>http://10.50.80.215/proyectosistemaweb/autenticacion.html<br><br><strong>Registro Cliente Externo:</strong><br>http://10.50.80.215/proyectosistemaweb/registroclienteexterno.html</div>
+      <div class="code-block"><strong>Autenticación:</strong><br>http://localhost/ProyectoSistemaWeb/autenticacion.html<br><br><strong>Registro Cliente Externo:</strong><br>http://localhost/ProyectoSistemaWeb/RegistroClienteExterno.html<br><br><strong>Página Informativa VIP:</strong><br>http://localhost/ProyectoSistemaWeb/informativa.html</div>
     </div>
 
     <div id="modules" class="content-section">
@@ -370,16 +370,13 @@ verificado<!--
       </div>
 
       <!-- Bloque atractivo para descarga de PDF -->
-      <div style="max-width:520px;margin:36px auto 0 auto;padding:32px 28px;background:linear-gradient(135deg,#fffbe6,#f9c41f 80%);border-radius:22px;box-shadow:0 8px 32px rgba(249,196,31,0.13);text-align:center;position:relative;overflow:hidden;">
-        <div style="font-size:3.2rem;line-height:1;margin-bottom:12px;color:#d4a117;">
-          <span style="filter:drop-shadow(0 2px 8px #f9c41f70);">📄</span>
+      <div style="max-width:520px;margin:36px auto 0 auto;padding:32px 28px;background:linear-gradient(135deg,#1f1b18,#332b24 85%);border:2px solid #e89624;border-radius:22px;box-shadow:0 8px 32px rgba(31,27,24,0.22);text-align:center;position:relative;overflow:hidden;">
+        <div style="font-size:3.2rem;line-height:1;margin-bottom:12px;color:#e89624;">
+          <span style="filter:drop-shadow(0 2px 8px rgba(232,150,36,0.45));">📄</span>
         </div>
-        <h3 style="font-size:1.35rem;font-weight:700;color:#222;margin-bottom:10px;">Manual Técnico del Código Fuente</h3>
-        <p style="color:#444;font-size:1.05rem;margin-bottom:22px;">Descarga el PDF con la documentación completa y profesional del código fuente del sistema CRM Bastos Restaurante.</p>
-        <a href="pdf/Manual Técnico del código fuente.pdf" download style="display:inline-block;padding:1rem 2.2rem;background:linear-gradient(90deg,#f9c41f,#ffe066 90%);color:#222;font-weight:700;font-size:1.08rem;border-radius:12px;text-decoration:none;box-shadow:0 4px 18px #f9c41f33;transition:transform .18s;">
-          <span style="font-size:1.25em;vertical-align:middle;">⬇️</span> Descargar PDF
-        </a>
-        <div style="font-size:.92rem;color:#888;margin-top:10px;">Archivo seguro y verificado &nbsp;|&nbsp; Última actualización: 2025</div>
+        <h3 style="font-size:1.35rem;font-weight:700;color:#f6efe2;margin-bottom:10px;">Documentación del Proyecto</h3>
+        <p style="color:#e6d5b8;font-size:1.05rem;margin-bottom:22px;">Consulta el archivo <code>README.md</code> en el repositorio para ver la guía completa de instalación, estructura de base de datos, seguridad y pruebas.</p>
+        <div style="font-size:.92rem;color:#c9b89c;margin-top:10px;">Sabor Romeño CRM &nbsp;|&nbsp; Proyecto de demostración</div>
       </div>
     </div>
   </div>

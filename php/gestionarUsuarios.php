@@ -2,95 +2,163 @@
 /**
  * gestionarUsuarios.php
  *
- * Script backend para la gestión de usuarios del sistema.
- *
- * Funcionalidad principal:
- * - Registro, edición y consulta de usuarios
- * - Manejo de respuestas JSON para frontend
+ * Administración de usuarios del sistema (alta, consulta, edición y baja).
+ * Requiere sesión iniciada y validación de roles en el servidor.
  */
-require_once "../conexion/global.php";
-require_once "../conexion/conexion.php";
-header('Content-Type: application/json');
-ini_set('display_errors', 1);
-error_reporting(E_ALL);
 
-$action = $_POST['action'] ?? '';
+require_once __DIR__ . '/../conexion/conexion.php';
+require_once __DIR__ . '/auth.php';
 
-switch ($action) {
-    case 'registrar_usuario':
-        $nombre = limpiarCadena($_POST['nombre']);
-        $correo = limpiarCadena($_POST['correo']);
-        // Sin password_hash - guardar contraseña en texto plano
-        $contrasena = limpiarCadena($_POST['contrasena']);
-        $rol = limpiarCadena($_POST['rol']);
+header('Content-Type: application/json; charset=UTF-8');
 
-        $verificar = ejecutarConsulta("SELECT id FROM usuarios WHERE correo = '$correo'");
-        if ($verificar && $verificar->num_rows > 0) {
-            echo json_encode(['success' => false, 'message' => 'El correo ya está en uso.']);
-            exit;
-        }
+const ROLES_VALIDOS = ['Salonero', 'Propietario', 'Desarrollador'];
+const ROLES_ADMIN = ['Desarrollador', 'Propietario'];
 
-        $sql = "INSERT INTO usuarios (nombre, correo, contrasena, rol) VALUES ('$nombre', '$correo', '$contrasena', '$rol')";
-        $resultado = ejecutarConsulta($sql);
+try {
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+        sendJsonResponse(['success' => false, 'message' => 'Método no permitido'], 405);
+    }
 
-        echo json_encode(['success' => $resultado ? true : false, 'message' => $resultado ? 'Usuario registrado' : 'Error al registrar']);
-        exit;
+    $action = limpiarTexto($_POST['action'] ?? '');
 
-    case 'editar_usuario':
-        $id = intval($_POST['id']);
-        $nombre = limpiarCadena($_POST['nombre']);
-        $correo = limpiarCadena($_POST['correo']);
-        $rol = limpiarCadena($_POST['rol']);
-        // Sin password_hash - guardar contraseña en texto plano
-        $contrasena = $_POST['contrasena'] ? limpiarCadena($_POST['contrasena']) : null;
+    switch ($action) {
+        case 'registrar_usuario':
+            requireRole(ROLES_ADMIN);
 
-        $verificar = ejecutarConsulta("SELECT id FROM usuarios WHERE correo = '$correo' AND id != $id");
-        if ($verificar && $verificar->num_rows > 0) {
-            echo json_encode(['success' => false, 'message' => 'El correo ya está en uso por otro usuario.']);
-            exit;
-        }
+            $nombre = limpiarTexto($_POST['nombre'] ?? '');
+            $correo = limpiarTexto($_POST['correo'] ?? '');
+            $contrasena = (string)($_POST['contrasena'] ?? '');
+            $rol = limpiarTexto($_POST['rol'] ?? '');
 
-        $sql = $contrasena
-            ? "UPDATE usuarios SET nombre = '$nombre', correo = '$correo', contrasena = '$contrasena', rol = '$rol' WHERE id = $id"
-            : "UPDATE usuarios SET nombre = '$nombre', correo = '$correo', rol = '$rol' WHERE id = $id";
+            if ($nombre === '' || strlen($nombre) < 2) {
+                sendJsonResponse(['success' => false, 'message' => 'El nombre es obligatorio.'], 400);
+            }
+            if (!filter_var($correo, FILTER_VALIDATE_EMAIL)) {
+                sendJsonResponse(['success' => false, 'message' => 'El correo electrónico no es válido.'], 400);
+            }
+            if (strlen($contrasena) < 8) {
+                sendJsonResponse(['success' => false, 'message' => 'La contraseña debe tener al menos 8 caracteres.'], 400);
+            }
+            if (!in_array($rol, ROLES_VALIDOS, true)) {
+                sendJsonResponse(['success' => false, 'message' => 'Rol no válido.'], 400);
+            }
 
-        $resultado = ejecutarConsulta($sql);
-        echo json_encode(['success' => $resultado ? true : false, 'message' => $resultado ? 'Usuario actualizado' : 'Error al actualizar']);
-        exit;
+            $checkStmt = $conexion->prepare('SELECT id FROM usuarios WHERE correo = ? LIMIT 1');
+            $checkStmt->bind_param('s', $correo);
+            $checkStmt->execute();
+            $exists = $checkStmt->get_result()->num_rows > 0;
+            $checkStmt->close();
 
-    case 'eliminar_usuario':
-        $id = isset($_POST['id']) ? intval($_POST['id']) : 0;
+            if ($exists) {
+                sendJsonResponse(['success' => false, 'message' => 'El correo ya está en uso.'], 409);
+            }
 
-        if ($id <= 0) {
-            echo json_encode([
-                'success' => false,
-                'message' => 'ID inválido para eliminación.'
-            ]);
-            exit;
-        }
+            $passwordHash = password_hash($contrasena, PASSWORD_DEFAULT);
+            $stmt = $conexion->prepare('INSERT INTO usuarios (nombre, correo, contrasena, rol) VALUES (?, ?, ?, ?)');
+            $stmt->bind_param('ssss', $nombre, $correo, $passwordHash, $rol);
+            $stmt->execute();
+            $stmt->close();
 
-        $sql = "DELETE FROM usuarios WHERE id = $id";
-        $resultado = ejecutarConsulta($sql);
+            sendJsonResponse(['success' => true, 'message' => 'Usuario registrado correctamente.'], 201);
 
-        echo json_encode([
-            'success' => $resultado ? true : false,
-            'message' => $resultado ? 'Usuario eliminado correctamente.' : 'No se pudo eliminar el usuario.'
-        ]);
-        exit;
+        case 'editar_usuario':
+            requireRole(ROLES_ADMIN);
 
-    case 'obtener_usuarios':
-        $id = isset($_POST['id']) ? intval($_POST['id']) : null;
-        $sql = $id ? "SELECT id, nombre, correo, rol FROM usuarios WHERE id = $id" : "SELECT id, nombre, correo, rol FROM usuarios";
-        $resultado = ejecutarConsulta($sql);
-        $datos = [];
-        while ($fila = $resultado->fetch_assoc()) {
-            $datos[] = $fila;
-        }
-        echo json_encode(['success' => true, 'data' => $datos]);
-        exit;
+            $id = (int)($_POST['id'] ?? 0);
+            $nombre = limpiarTexto($_POST['nombre'] ?? '');
+            $correo = limpiarTexto($_POST['correo'] ?? '');
+            $rol = limpiarTexto($_POST['rol'] ?? '');
+            $contrasena = (string)($_POST['contrasena'] ?? '');
 
-    default:
-        echo json_encode(['success' => false, 'message' => 'Acción no válida']);
-        exit;
+            if ($id <= 0 || $nombre === '' || !filter_var($correo, FILTER_VALIDATE_EMAIL) || !in_array($rol, ROLES_VALIDOS, true)) {
+                sendJsonResponse(['success' => false, 'message' => 'Datos inválidos para actualizar.'], 400);
+            }
+            if ($contrasena !== '' && strlen($contrasena) < 8) {
+                sendJsonResponse(['success' => false, 'message' => 'La contraseña debe tener al menos 8 caracteres.'], 400);
+            }
+
+            $checkStmt = $conexion->prepare('SELECT id FROM usuarios WHERE correo = ? AND id != ? LIMIT 1');
+            $checkStmt->bind_param('si', $correo, $id);
+            $checkStmt->execute();
+            $exists = $checkStmt->get_result()->num_rows > 0;
+            $checkStmt->close();
+
+            if ($exists) {
+                sendJsonResponse(['success' => false, 'message' => 'El correo ya está en uso por otro usuario.'], 409);
+            }
+
+            if ($contrasena !== '') {
+                $passwordHash = password_hash($contrasena, PASSWORD_DEFAULT);
+                $stmt = $conexion->prepare('UPDATE usuarios SET nombre = ?, correo = ?, contrasena = ?, rol = ? WHERE id = ?');
+                $stmt->bind_param('ssssi', $nombre, $correo, $passwordHash, $rol, $id);
+            } else {
+                $stmt = $conexion->prepare('UPDATE usuarios SET nombre = ?, correo = ?, rol = ? WHERE id = ?');
+                $stmt->bind_param('sssi', $nombre, $correo, $rol, $id);
+            }
+            $stmt->execute();
+            $stmt->close();
+
+            sendJsonResponse(['success' => true, 'message' => 'Usuario actualizado correctamente.']);
+
+        case 'eliminar_usuario':
+            $sessionUser = requireAuth();
+            $id = (int)($_POST['id'] ?? 0);
+            $isAdmin = in_array($sessionUser['rol'], ROLES_ADMIN, true);
+
+            if ($id <= 0) {
+                sendJsonResponse(['success' => false, 'message' => 'ID inválido para eliminación.'], 400);
+            }
+
+            // Solo un administrador puede eliminar a otros usuarios; cada usuario puede eliminar su propia cuenta
+            if (!$isAdmin && $id !== (int)$sessionUser['id']) {
+                sendJsonResponse(['success' => false, 'message' => 'No tienes permisos para eliminar esta cuenta.'], 403);
+            }
+
+            $stmt = $conexion->prepare('DELETE FROM usuarios WHERE id = ?');
+            $stmt->bind_param('i', $id);
+            $stmt->execute();
+            $deleted = $stmt->affected_rows > 0;
+            $stmt->close();
+
+            if (!$deleted) {
+                sendJsonResponse(['success' => false, 'message' => 'Usuario no encontrado.'], 404);
+            }
+
+            // Si eliminó su propia cuenta, cerrar sesión
+            if ($id === (int)$sessionUser['id']) {
+                $_SESSION = [];
+                session_destroy();
+            }
+
+            sendJsonResponse(['success' => true, 'message' => 'Usuario eliminado correctamente.']);
+
+        case 'obtener_usuarios':
+            $sessionUser = requireAuth();
+            $id = isset($_POST['id']) && $_POST['id'] !== '' ? (int)$_POST['id'] : null;
+            $isAdmin = in_array($sessionUser['rol'], ROLES_ADMIN, true);
+
+            if ($id !== null) {
+                if (!$isAdmin && $id !== (int)$sessionUser['id']) {
+                    sendJsonResponse(['success' => false, 'message' => 'No tienes permisos para consultar otro usuario.'], 403);
+                }
+                $stmt = $conexion->prepare('SELECT id, nombre, correo, rol FROM usuarios WHERE id = ? LIMIT 1');
+                $stmt->bind_param('i', $id);
+                $stmt->execute();
+                $result = $stmt->get_result();
+                $datos = $result->fetch_all(MYSQLI_ASSOC);
+                $stmt->close();
+            } else {
+                requireRole(ROLES_ADMIN);
+                $result = $conexion->query('SELECT id, nombre, correo, rol FROM usuarios ORDER BY id ASC');
+                $datos = $result->fetch_all(MYSQLI_ASSOC);
+            }
+
+            sendJsonResponse(['success' => true, 'data' => $datos]);
+
+        default:
+            sendJsonResponse(['success' => false, 'message' => 'Acción no válida.'], 400);
+    }
+} catch (Throwable $e) {
+    error_log('Error en gestionarUsuarios.php: ' . $e->getMessage());
+    sendJsonResponse(['success' => false, 'message' => 'Error interno del servidor.'], 500);
 }
-?>

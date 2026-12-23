@@ -53,12 +53,12 @@
   /* Botón dorado con gradiente y sombra */
   background: linear-gradient(135deg, var(--gold-primary), var(--gold-dark));
   color: white;
-  box-shadow: 0 4px 15px rgba(184, 148, 31, 0.4);
+  box-shadow: 0 4px 15px rgba(31,27,24,0.4);
 }
 
 .btn-premium.gold:hover {
   background: linear-gradient(135deg, var(--gold-light), var(--gold-primary));
-  box-shadow: 0 6px 20px rgba(184, 148, 31, 0.6);
+  box-shadow: 0 6px 20px rgba(31,27,24,0.6);
 }
 
 /* Botón plateado */
@@ -92,7 +92,7 @@
 
 .btn-primary:hover {
   background: linear-gradient(135deg, var(--gold-light), var(--gold-primary));
-  box-shadow: 0 4px 10px rgba(184, 148, 31, 0.4);
+  box-shadow: 0 4px 10px rgba(31,27,24,0.4);
 }
 
 .btn-primary:active {

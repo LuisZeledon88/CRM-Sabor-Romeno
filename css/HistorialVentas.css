@@ -4,14 +4,14 @@
 
 /* Tokens de marca */
 :root{
-  --brand:#f3c22f;
-  --brand-600:#e3b319;
+  --brand:#1f1b18;
+  --brand-600:#332b24;
   --ink:#1f2937;
   --muted:#6b7280;
-  --bg:#f6f7fb;
+  --bg:#f5f2ed;
   --card:#ffffff;
-  --line:#e9e9ee;
-  --ring:0 0 0 3px rgba(243,194,47,.25);
+  --line:#e6dfd5;
+  --ring:0 0 0 3px rgba(232,150,36,.30);
   --r-lg:18px;
   --r-md:14px;
   --shadow-1:0 6px 22px rgba(0,0,0,.08);

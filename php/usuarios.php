@@ -2,74 +2,53 @@
 /**
  * usuarios.php
  *
- * Script backend para la autenticación y gestión de usuarios.
- *
- * Funcionalidad principal:
- * - Autenticación de usuarios
- * - Manejo de respuestas JSON para frontend
+ * Backend de autenticación, sesión y gestión del perfil propio.
  */
-require_once "../conexion/conexion.php";
 
-// Configuración de headers para CORS y tipo de contenido
-header("Access-Control-Allow-Origin: *");
-header("Content-Type: application/json; charset=UTF-8");
-header("Access-Control-Allow-Methods: POST");
-header("Access-Control-Allow-Headers: Content-Type, Access-Control-Allow-Headers, Authorization, X-Requested-With");
+require_once __DIR__ . '/../conexion/conexion.php';
+require_once __DIR__ . '/auth.php';
 
-// Función para enviar respuestas estandarizadas
+header('Content-Type: application/json; charset=UTF-8');
+
 function sendResponse($success, $message = '', $data = null, $httpCode = 200) {
-    http_response_code($httpCode);
-    echo json_encode([
+    sendJsonResponse([
         'success' => $success,
         'message' => $message,
         'data' => $data
-    ], JSON_UNESCAPED_UNICODE);
-    exit;
+    ], $httpCode);
 }
 
 try {
-    // Verificar método POST
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
         sendResponse(false, 'Método no permitido', null, 405);
     }
 
-    // Obtener datos del request
-    $json = file_get_contents('php://input');
-    $input = json_decode($json, true);
-
-    // Si falla el decode, intentar con $_POST
-    if (json_last_error() !== JSON_ERROR_NONE) {
+    $rawBody = file_get_contents('php://input');
+    $input = json_decode($rawBody, true);
+    if (json_last_error() !== JSON_ERROR_NONE || !is_array($input)) {
         $input = $_POST;
     }
 
-    // Verificar datos recibidos
-    if (empty($input)) {
-        sendResponse(false, 'Datos inválidos recibidos', null, 400);
+    $action = limpiarTexto($input['action'] ?? '');
+    if ($action === '') {
+        sendResponse(false, 'Acción no especificada', null, 400);
     }
 
-    // Procesar acción de login
-    if (isset($input['action']) && $input['action'] === 'login') {
-        // Validar campos requeridos
-        if (empty($input['correo']) || empty($input['contrasena'])) {
+    if ($action === 'login') {
+        $correo = limpiarTexto($input['correo'] ?? '');
+        $contrasena = (string)($input['contrasena'] ?? '');
+
+        if ($correo === '' || $contrasena === '') {
             sendResponse(false, 'Correo y contraseña son requeridos', null, 400);
         }
 
-        $correo = trim($input['correo']);
-        $contrasena = trim($input['contrasena']);
-
-        // Consulta preparada para seguridad
-        $stmt = $conexion->prepare("SELECT id, nombre, correo, rol, contrasena FROM usuarios WHERE correo = ?");
-        
-        if (!$stmt) {
-            throw new Exception("Error preparando consulta: " . $conexion->error);
+        if (!filter_var($correo, FILTER_VALIDATE_EMAIL)) {
+            sendResponse(false, 'Formato de correo inválido', null, 400);
         }
 
-        $stmt->bind_param("s", $correo);
-        
-        if (!$stmt->execute()) {
-            throw new Exception("Error ejecutando consulta: " . $stmt->error);
-        }
-
+        $stmt = $conexion->prepare('SELECT id, nombre, correo, rol, contrasena FROM usuarios WHERE correo = ? LIMIT 1');
+        $stmt->bind_param('s', $correo);
+        $stmt->execute();
         $result = $stmt->get_result();
 
         if ($result->num_rows === 0) {
@@ -77,31 +56,74 @@ try {
         }
 
         $usuario = $result->fetch_assoc();
+        $stmt->close();
 
-        // Verificar contraseña (en texto plano en este ejemplo)
-        if ($usuario['contrasena'] !== $contrasena) {
+        $storedPassword = (string)($usuario['contrasena'] ?? '');
+        $passwordInfo = password_get_info($storedPassword);
+        $isHashedPassword = $passwordInfo['algo'] !== null;
+        $passwordIsValid = $isHashedPassword
+            ? password_verify($contrasena, $storedPassword)
+            : hash_equals($storedPassword, $contrasena);
+
+        if (!$passwordIsValid) {
             sendResponse(false, 'Credenciales incorrectas', null, 401);
         }
 
-        // Eliminar contraseña del resultado
+        // Migrar contraseñas heredadas en texto plano y actualizar hashes antiguos.
+        if (!$isHashedPassword || password_needs_rehash($storedPassword, PASSWORD_DEFAULT)) {
+            $nuevoHash = password_hash($contrasena, PASSWORD_DEFAULT);
+            $rehashStmt = $conexion->prepare('UPDATE usuarios SET contrasena = ? WHERE id = ?');
+            $rehashStmt->bind_param('si', $nuevoHash, $usuario['id']);
+            $rehashStmt->execute();
+            $rehashStmt->close();
+        }
+
         unset($usuario['contrasena']);
 
-        // Autenticación exitosa
-        sendResponse(true, 'Autenticación exitosa', $usuario, 200);
+        iniciarSesionSegura();
+        session_regenerate_id(true);
+        $_SESSION['user'] = [
+            'id' => (int)$usuario['id'],
+            'nombre' => $usuario['nombre'],
+            'correo' => $usuario['correo'],
+            'rol' => $usuario['rol'],
+        ];
 
-    // Procesar acción obtener_usuarios
-    } elseif (isset($input['action']) && $input['action'] === 'obtener_usuarios') {
-        if (empty($input['id'])) {
-            sendResponse(false, 'ID de usuario requerido', null, 400);
+        sendResponse(true, 'Autenticación exitosa', $_SESSION['user'], 200);
+
+    } elseif ($action === 'logout') {
+        iniciarSesionSegura();
+        $_SESSION = [];
+        if (ini_get('session.use_cookies')) {
+            $params = session_get_cookie_params();
+            setcookie(
+                session_name(),
+                '',
+                time() - 42000,
+                $params['path'],
+                $params['domain'],
+                $params['secure'],
+                $params['httponly']
+            );
+        }
+        session_destroy();
+        sendResponse(true, 'Sesión cerrada correctamente', null, 200);
+
+    } elseif ($action === 'sesion_actual') {
+        $sessionUser = requireAuth();
+        sendResponse(true, 'Sesión activa', $sessionUser, 200);
+
+    } elseif ($action === 'obtener_usuarios') {
+        $sessionUser = requireAuth();
+        $requestedId = isset($input['id']) ? (int)$input['id'] : (int)$sessionUser['id'];
+        $isAdmin = in_array($sessionUser['rol'], ['Desarrollador', 'Propietario'], true);
+
+        if (!$isAdmin && $requestedId !== (int)$sessionUser['id']) {
+            sendResponse(false, 'No tienes permisos para consultar otro usuario', null, 403);
         }
 
-        $id = (int)$input['id'];
-        $stmt = $conexion->prepare("SELECT id, nombre, correo, rol FROM usuarios WHERE id = ?");
-        if (!$stmt) {
-            throw new Exception("Error preparando consulta: " . $conexion->error);
-        }
-
-        $stmt->bind_param("i", $id);
+        $stmt = $conexion->prepare('SELECT id, nombre, correo, rol FROM usuarios WHERE id = ? LIMIT 1');
+        $stmt->bind_param('i', $requestedId);
         $stmt->execute();
         $result = $stmt->get_result();
 
@@ -110,64 +132,72 @@ try {
         }
 
         $usuario = $result->fetch_assoc();
+        $stmt->close();
+
         sendResponse(true, 'Usuario obtenido', [$usuario], 200);
-    
-    // Procesar acción editar_usuario
-    } elseif (isset($input['action']) && $input['action'] === 'editar_usuario') {
-        // Validar campos requeridos
-        if (empty($input['id']) || empty($input['nombre']) || empty($input['correo']) || empty($input['rol'])) {
-            sendResponse(false, 'Todos los campos son requeridos', null, 400);
+
+    } elseif ($action === 'editar_usuario') {
+        $sessionUser = requireAuth();
+        $targetId = (int)$sessionUser['id'];
+        $nombre = limpiarTexto($input['nombre'] ?? '');
+        $correo = limpiarTexto($input['correo'] ?? '');
+        $contrasena = (string)($input['contrasena'] ?? '');
+
+        if ($nombre === '' || strlen($nombre) < 2 || $correo === '') {
+            sendResponse(false, 'Nombre y correo válidos son requeridos', null, 400);
         }
 
-        $id = (int)$input['id'];
-        $nombre = trim($input['nombre']);
-        $correo = trim($input['correo']);
-        $rol = trim($input['rol']);
-        
-        // Verificar si el correo ya existe para otro usuario
-        $stmt = $conexion->prepare("SELECT id FROM usuarios WHERE correo = ? AND id != ?");
-        $stmt->bind_param("si", $correo, $id);
-        $stmt->execute();
-        $result = $stmt->get_result();
-        
-        if ($result->num_rows > 0) {
+        if (!filter_var($correo, FILTER_VALIDATE_EMAIL)) {
+            sendResponse(false, 'El correo electrónico no es válido', null, 400);
+        }
+
+        if ($contrasena !== '' && strlen($contrasena) < 8) {
+            sendResponse(false, 'La nueva contraseña debe tener al menos 8 caracteres', null, 400);
+        }
+
+        // Verificar correo único para otro usuario
+        $checkStmt = $conexion->prepare('SELECT id FROM usuarios WHERE correo = ? AND id != ? LIMIT 1');
+        $checkStmt->bind_param('si', $correo, $targetId);
+        $checkStmt->execute();
+        $exists = $checkStmt->get_result()->num_rows > 0;
+        $checkStmt->close();
+
+        if ($exists) {
             sendResponse(false, 'El correo electrónico ya está en uso por otro usuario', null, 400);
         }
 
-        // Actualizar datos básicos
-        if (empty($input['contrasena'])) {
-            $stmt = $conexion->prepare("UPDATE usuarios SET nombre = ?, correo = ?, rol = ? WHERE id = ?");
-            $stmt->bind_param("sssi", $nombre, $correo, $rol, $id);
+        // Nota: el usuario no puede cambiar su propio rol desde EditarPerfil
+        if ($contrasena === '') {
+            $stmt = $conexion->prepare('UPDATE usuarios SET nombre = ?, correo = ? WHERE id = ?');
+            $stmt->bind_param('ssi', $nombre, $correo, $targetId);
         } else {
-            // Si se proporcionó contraseña, actualizarla también
-            $contrasena = trim($input['contrasena']);
-            $stmt = $conexion->prepare("UPDATE usuarios SET nombre = ?, correo = ?, rol = ?, contrasena = ? WHERE id = ?");
-            $stmt->bind_param("ssssi", $nombre, $correo, $rol, $contrasena, $id);
+            $passwordHash = password_hash($contrasena, PASSWORD_DEFAULT);
+            $stmt = $conexion->prepare('UPDATE usuarios SET nombre = ?, correo = ?, contrasena = ? WHERE id = ?');
+            $stmt->bind_param('sssi', $nombre, $correo, $passwordHash, $targetId);
         }
 
-        if (!$stmt->execute()) {
-            throw new Exception("Error al actualizar usuario: " . $stmt->error);
-        }
-
-        if ($stmt->affected_rows === 0) {
-            sendResponse(false, 'No se realizaron cambios o el usuario no existe', null, 200);
-        }
-
-        // Obtener datos actualizados del usuario
-        $stmt = $conexion->prepare("SELECT id, nombre, correo, rol FROM usuarios WHERE id = ?");
-        $stmt->bind_param("i", $id);
         $stmt->execute();
-        $result = $stmt->get_result();
-        $usuario = $result->fetch_assoc();
+        $stmt->close();
 
-        sendResponse(true, 'Usuario actualizado correctamente', $usuario, 200);
-    
+        $fetchStmt = $conexion->prepare('SELECT id, nombre, correo, rol FROM usuarios WHERE id = ? LIMIT 1');
+        $fetchStmt->bind_param('i', $targetId);
+        $fetchStmt->execute();
+        $usuario = $fetchStmt->get_result()->fetch_assoc();
+        $fetchStmt->close();
+
+        $_SESSION['user'] = [
+            'id' => (int)$usuario['id'],
+            'nombre' => $usuario['nombre'],
+            'correo' => $usuario['correo'],
+            'rol' => $usuario['rol'],
+        ];
+
+        sendResponse(true, 'Perfil actualizado correctamente', $_SESSION['user'], 200);
+
     } else {
         sendResponse(false, 'Acción no válida', null, 400);
     }
-
-} catch (Exception $e) {
-    error_log("Error en usuarios.php: " . $e->getMessage());
-    sendResponse(false, 'Error en el servidor: ' . $e->getMessage(), null, 500);
+} catch (Throwable $e) {
+    error_log('Error en usuarios.php: ' . $e->getMessage());
+    sendResponse(false, 'Error interno del servidor', null, 500);
 }
-?>

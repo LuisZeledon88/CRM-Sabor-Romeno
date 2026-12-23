@@ -16,6 +16,16 @@
 // -------------------------------------------------------------
 
 document.addEventListener("DOMContentLoaded", function () {
+  // Helper para evitar XSS al renderizar datos en tablas/modales
+  function escapeHtml(value) {
+    return String(value ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
   // -------------------- Elementos del DOM --------------------
   const registerTab = document.getElementById("registerTab");
   const listTab = document.getElementById("listTab");
@@ -157,8 +167,16 @@ document.addEventListener("DOMContentLoaded", function () {
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: `action=obtener_usuarios&id=${encodeURIComponent(currentUser.id)}`,
     })
-      .then((r) => r.json())
+      .then((r) => {
+        if (r.status === 401) {
+          localStorage.removeItem("currentUser");
+          window.location.href = "autenticacion.html";
+          return null;
+        }
+        return r.json();
+      })
       .then((data) => {
+        if (!data) return;
         if (data.success && data.data.length > 0) {
           const user = data.data[0];
           document.getElementById("userName").textContent = user.nombre;
@@ -201,22 +219,24 @@ document.addEventListener("DOMContentLoaded", function () {
 
     clients.forEach((client) => {
       const row = document.createElement("tr");
+      const safeCard = escapeHtml(client.num_tarjeta || "");
+      const safeCedula = escapeHtml(client.cedula);
       const barcodeId = `barcode-${client.num_tarjeta || client.cedula}`;
 
         row.innerHTML = `
-          <td><strong>${client.num_tarjeta || "N/A"}</strong></td>
-        <td>${client.cedula}</td>
-        <td>${client.nombre}</td>
-        <td>${client.telefono}</td>
-        <td>${client.lugar_origen}</td>
-        <td>${client.fecha_cumpleanos}</td>
-        <td><div class="cell-content">${client.alergias || 'No especificado'}</div></td>
-        <td><div class="cell-content">${client.gustos_especiales || 'No especificado'}</div></td>
+          <td><strong>${safeCard || "N/A"}</strong></td>
+        <td>${safeCedula}</td>
+        <td>${escapeHtml(client.nombre)}</td>
+        <td>${escapeHtml(client.telefono)}</td>
+        <td>${escapeHtml(client.lugar_origen)}</td>
+        <td>${escapeHtml(client.fecha_cumpleanos)}</td>
+        <td><div class="cell-content">${escapeHtml(client.alergias || 'No especificado')}</div></td>
+        <td><div class="cell-content">${escapeHtml(client.gustos_especiales || 'No especificado')}</div></td>
         <td>
           <div class="barcode-container">
             ${
               client.num_tarjeta
-                ? `<canvas id="${barcodeId}" class="barcode-canvas"></canvas>`
+                ? `<canvas id="${escapeHtml(barcodeId)}" class="barcode-canvas"></canvas>`
                 : "Sin código"
             }
           </div>
@@ -224,24 +244,24 @@ document.addEventListener("DOMContentLoaded", function () {
         <td class="actions">
           <!-- Botones de acción principal -->
           <div class="action-group">
-            <button class="action-btn edit-btn" data-id="${client.cedula}" title="Editar Cliente">
+            <button class="action-btn edit-btn" data-id="${safeCedula}" title="Editar Cliente">
               <i class="fas fa-edit"></i>
             </button>
-            <button class="action-btn delete-btn" data-id="${client.cedula}" title="Eliminar Cliente">
+            <button class="action-btn delete-btn" data-id="${safeCedula}" title="Eliminar Cliente">
               <i class="fas fa-trash"></i>
             </button>
             ${
               client.num_tarjeta
-                ? `<button class="action-btn change-card-btn" data-client-id="${client.cedula}" 
-                          data-card-number="${client.num_tarjeta}" title="Reasignar Tarjeta">
+                ? `<button class="action-btn change-card-btn" data-client-id="${safeCedula}"
+                          data-card-number="${safeCard}" title="Reasignar Tarjeta">
                     <i class="fas fa-exchange-alt"></i>
                   </button>`
                 : ""
             }
             ${
               client.num_tarjeta
-                ? `<button class="action-btn btn-historial-cambios" data-card="${client.num_tarjeta}" 
-                          data-cedula="${client.cedula}" title="Ver historial de cambios">
+                ? `<button class="action-btn btn-historial-cambios" data-card="${safeCard}"
+                          data-cedula="${safeCedula}" title="Ver historial de cambios">
                     <i class="fas fa-history"></i>
                   </button>`
                 : ""
@@ -253,10 +273,10 @@ document.addEventListener("DOMContentLoaded", function () {
             client.num_tarjeta
               ? `
               <div class="print-group">
-                <button class="action-btn print-btn" data-num="${client.num_tarjeta}" title="Imprimir Etiqueta">
+                <button class="action-btn print-btn" data-num="${safeCard}" title="Imprimir Etiqueta">
                   <i class="fas fa-print"></i>
                 </button>
-                <button class="action-btn pdf-btn" data-num="${client.num_tarjeta}" title="Exportar PDF">
+                <button class="action-btn pdf-btn" data-num="${safeCard}" title="Exportar PDF">
                   <i class="fas fa-file-pdf"></i>
                 </button>
               </div>
@@ -369,7 +389,7 @@ document.addEventListener("DOMContentLoaded", function () {
         if (data.success && data.data.length > 0) {
           let tabla = `<table class="tabla-historial-cambios"><thead><tr><th>Antes</th><th>Después</th><th>Motivo</th><th>Fecha</th></tr></thead><tbody>`;
           data.data.forEach(item => {
-            tabla += `<tr><td>${item.tarjeta_anterior}</td><td>${item.tarjeta_nueva}</td><td>${item.motivo}</td><td>${item.fecha}</td></tr>`;
+            tabla += `<tr><td>${escapeHtml(item.tarjeta_anterior)}</td><td>${escapeHtml(item.tarjeta_nueva)}</td><td>${escapeHtml(item.motivo)}</td><td>${escapeHtml(item.fecha)}</td></tr>`;
           });
           tabla += '</tbody></table>';
           content.innerHTML = tabla;
@@ -512,18 +532,15 @@ document.addEventListener("DOMContentLoaded", function () {
     submitBtn.disabled = true;
     submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Procesando...';
 
-    // Verificar si la nueva tarjeta ya existe
+    // Verificar si la nueva tarjeta ya existe y reasignar en flujo controlado
     fetch(`php/clientes.php?action=verificar_tarjeta&numero=${encodeURIComponent(newCard)}`)
       .then(response => response.json())
       .then(data => {
         if (data.existe) {
           document.getElementById('newCardError').textContent = 'Esta tarjeta ya está asignada';
-          submitBtn.disabled = false;
-          submitBtn.innerHTML = '<i class="fas fa-check"></i> Confirmar Cambio';
-          return;
+          return null;
         }
 
-        // Proceder con la reasignación
         const formData = new FormData();
         formData.append('action', 'reasignar_tarjeta');
         formData.append('cedula', clientId);
@@ -534,10 +551,10 @@ document.addEventListener("DOMContentLoaded", function () {
         return fetch('php/clientes.php', {
           method: 'POST',
           body: formData
-        });
+        }).then(res => res.json());
       })
-      .then(response => response.json())
       .then(data => {
+        if (!data) return;
         if (data.success) {
           showSuccess('Tarjeta reasignada correctamente');
           closeChangeCardModal();
@@ -802,7 +819,12 @@ document.addEventListener("DOMContentLoaded", function () {
       isValid = false;
     } else {
       const [day, month] = birthday.split("/").map(Number);
-      if (day < 1 || day > 31 || month < 1 || month > 12) {
+      const testDate = new Date(2024, month - 1, day);
+      if (
+        month < 1 || month > 12 ||
+        testDate.getMonth() !== month - 1 ||
+        testDate.getDate() !== day
+      ) {
         showFieldError("birthdayError", "Fecha inválida");
         isValid = false;
       }
@@ -893,7 +915,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // Para otros casos, mantener la notificación temporal
     const notification = document.createElement('div');
     notification.className = 'notification success';
-    notification.innerHTML = `<i class="fas fa-check-circle"></i> ${message}`;
+    notification.innerHTML = `<i class="fas fa-check-circle"></i> ${escapeHtml(message)}`;
     notification.style.cssText = `
       position: fixed;
       top: 20px;
@@ -921,7 +943,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // Crear notificación temporal
     const notification = document.createElement('div');
     notification.className = 'notification error';
-    notification.innerHTML = `<i class="fas fa-exclamation-circle"></i> ${message}`;
+    notification.innerHTML = `<i class="fas fa-exclamation-circle"></i> ${escapeHtml(message)}`;
     notification.style.cssText = `
       position: fixed;
       top: 20px;
@@ -943,21 +965,6 @@ document.addEventListener("DOMContentLoaded", function () {
         notification.parentNode.removeChild(notification);
       }
     }, 5000);
-  }
-
-  // ------------------------------------------------------------
-  //      Funciones del modal (si existe)
-  // ------------------------------------------------------------
-  function closeModal() {
-    const modal = document.getElementById("confirmationModal");
-    if (modal) {
-      modal.style.display = "none";
-    }
-  }
-
-  function continueAfterSuccess() {
-    closeModal();
-    resetForm();
   }
 
   // ------------------------------------------------------------

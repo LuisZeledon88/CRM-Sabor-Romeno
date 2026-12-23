@@ -45,10 +45,24 @@ document.addEventListener("DOMContentLoaded", () => {
         return;
     }
 
+    // Helper para evitar XSS al insertar datos en el DOM
+    const escapeHtml = (value) =>
+        String(value ?? "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+
     // ---- Dashboard stats ----
     const loadDashboardStats = async () => {
         try {
             const response = await fetch("php/dashboard.php");
+            if (response.status === 401) {
+                localStorage.removeItem("currentUser");
+                window.location.href = "autenticacion.html";
+                return;
+            }
             const data = await response.json();
 
             if (data.success) {
@@ -102,13 +116,13 @@ document.addEventListener("DOMContentLoaded", () => {
                     {
                         label: "Ganancias (₡)",
                         data: chartData.data,
-                        borderColor: "#007bff",
-                        backgroundColor: "rgba(0, 123, 255, 0.1)",
+                        borderColor: "#e89624",
+                        backgroundColor: "rgba(232, 150, 36, 0.14)",
                         borderWidth: 3,
                         fill: true,
                         tension: 0.4,
-                        pointBackgroundColor: "#007bff",
-                        pointBorderColor: "#fff",
+                        pointBackgroundColor: "#1f1b18",
+                        pointBorderColor: "#e89624",
                         pointBorderWidth: 2,
                         pointRadius: 5,
                         pointHoverRadius: 8,
@@ -138,7 +152,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     x: { grid: { display: false } },
                 },
                 interaction: { intersect: false, mode: "index" },
-                elements: { point: { hoverBackgroundColor: "#007bff" } },
+                elements: { point: { hoverBackgroundColor: "#e89624" } },
             },
         });
     };
@@ -170,10 +184,10 @@ document.addEventListener("DOMContentLoaded", () => {
                 containerId = "newClientsModalList";
                 templateFn = (item) => `
           <div class="client-item">
-            <div class="client-avatar">${item.nombre.charAt(0).toUpperCase()}</div>
+            <div class="client-avatar">${escapeHtml((item.nombre || "?").charAt(0).toUpperCase())}</div>
             <div class="client-info">
-              <div class="client-name">${item.nombre}</div>
-              <div class="client-detail">Registrado: ${item.fecha}</div>
+              <div class="client-name">${escapeHtml(item.nombre)}</div>
+              <div class="client-detail">Registrado: ${escapeHtml(item.fecha)}</div>
             </div>
             <div class="client-badge">Nuevo</div>
           </div>`;
@@ -184,15 +198,15 @@ document.addEventListener("DOMContentLoaded", () => {
                 containerId = "birthdaysModalList";
                 templateFn = (item) => `
                     <div class="client-item">
-                        <div class="client-avatar">${item.nombre.charAt(0).toUpperCase()}</div>
+                        <div class="client-avatar">${escapeHtml((item.nombre || "?").charAt(0).toUpperCase())}</div>
                         <div class="client-info">
-                            <div class="client-name">${item.nombre}</div>
-                            <div class="client-detail">Cumpleaños: ${item.fecha}</div>
+                            <div class="client-name">${escapeHtml(item.nombre)}</div>
+                            <div class="client-detail">Cumpleaños: ${escapeHtml(item.fecha)}</div>
                         </div>
                         <div class="client-actions">
                             <div class="client-badge" style="background:var(--secondary);">🎂</div>
                             ${item.telefono && item.telefono !== ""
-                                ? `<button class="whatsapp-btn" data-telefono="${item.telefono}" data-nombre="${encodeURIComponent(item.nombre)}" title="Enviar mensaje de cumpleaños">
+                                ? `<button class="whatsapp-btn" data-telefono="${escapeHtml(item.telefono)}" data-nombre="${encodeURIComponent(item.nombre || "")}" title="Enviar mensaje de cumpleaños">
                                             <i class="fab fa-whatsapp"></i>
                                         </button>`
                                 : '<span class="no-phone">Sin teléfono</span>'
@@ -206,10 +220,10 @@ document.addEventListener("DOMContentLoaded", () => {
                 containerId = "frequentClientsModalList";
                 templateFn = (item) => `
           <div class="client-item">
-            <div class="client-avatar">${item.nombre.charAt(0).toUpperCase()}</div>
+            <div class="client-avatar">${escapeHtml((item.nombre || "?").charAt(0).toUpperCase())}</div>
             <div class="client-info">
-              <div class="client-name">${item.nombre}</div>
-              <div class="client-detail">${item.compras}</div>
+              <div class="client-name">${escapeHtml(item.nombre)}</div>
+              <div class="client-detail">${escapeHtml(item.compras)}</div>
             </div>
             <div class="client-badge" style="background:var(--primary-dark);">VIP</div>
           </div>`;
@@ -241,7 +255,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const mensaje = [
             '\u{1F389} *¡Feliz cumpleaños, ' + cleanName + '!* \u{1F382}',         // 🎉 🎂
             '',
-            '¡En *Bastos Restaurante* queremos celebrar tu día especial contigo!',
+            '¡En *Sabor Romeño* queremos celebrar tu día especial contigo!',
             '',
             '\u2022 \u{1F381} Tenemos una sorpresa especial para ti en tu cumpleaños', // • 🎁
             '\u2022 \u{1F37D}\uFE0F Ven a disfrutar de nuestros mejores platillos',     // • 🍽️
@@ -253,7 +267,7 @@ document.addEventListener("DOMContentLoaded", () => {
             '',
             '¡Que tengas un día maravilloso! \u2728',                                   // ✨
             '',
-            '- *Equipo Bastos Restaurante*'
+            '- *Equipo Sabor Romeño*'
         ].join('\n');
 
         // Detectar móvil vs escritorio
@@ -372,10 +386,19 @@ document.addEventListener("DOMContentLoaded", () => {
             });
         }
 
-        // Logout
+        // Logout (cierra sesión en el servidor y limpia localStorage)
         if (logoutBtn) {
-            logoutBtn.addEventListener("click", (e) => {
+            logoutBtn.addEventListener("click", async (e) => {
                 e.preventDefault();
+                try {
+                    await fetch("php/usuarios.php", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ action: "logout" })
+                    });
+                } catch {
+                    // Continuar con limpieza local si falla la red
+                }
                 localStorage.removeItem("currentUser");
                 window.location.href = "autenticacion.html";
             });

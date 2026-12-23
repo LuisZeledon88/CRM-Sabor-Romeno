@@ -20,13 +20,23 @@ const birthdayModal = document.getElementById("birthdayModal");
 let birthdayShown = false; // evita mostrar el modal varias veces
 // -----------------------------------------------------------
 
+// Helper para escapar HTML y prevenir XSS
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 // Event listeners
 searchForm.addEventListener("submit", handleSearch);
 cardNumberInput.addEventListener("input", handleCardInput);
 
-// Simular lectura de código de barras (Enter)
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Enter" && cardNumberInput.value) handleSearch(e);
+// Lectura de código de barras (Enter solo cuando el input de tarjeta tiene foco)
+cardNumberInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && cardNumberInput.value.trim()) handleSearch(e);
 });
 
 // --------------------------- Funciones ---------------------------
@@ -83,14 +93,14 @@ function displayClientInfo(client) {
   document.getElementById("clientName").textContent = client.nombre;
   document.getElementById(
     "clientBirthday"
-  ).innerHTML = `<i class="fas fa-birthday-cake"></i> ${formatDate(
+  ).innerHTML = `<i class="fas fa-birthday-cake"></i> ${escapeHtml(formatDate(
     client.fecha_cumpleanos
-  )}`;
+  ))}`;
 
   // Mostrar número de tarjeta
   document.getElementById(
     "clientCardNumber"
-  ).innerHTML = `<i class="fas fa-id-card"></i> Tarjeta VIP: ${client.num_tarjeta}`;
+  ).innerHTML = `<i class="fas fa-id-card"></i> Tarjeta VIP: ${escapeHtml(client.num_tarjeta)}`;
 
   // Avatar (iniciales)
   const initials = client.nombre
@@ -162,15 +172,16 @@ function checkBirthday(client) {
     birthdayDate = new Date(client.fecha_cumpleanos);
   }
 
-  // Calcular lunes‑domingo de la semana actual
-  const dayOfWeek = today.getDay() === 0 ? 7 : today.getDay(); // 1 (lunes)‑7 (domingo)
-  const startOfWeek = new Date(today);
-  startOfWeek.setDate(today.getDate() - (dayOfWeek - 1));
+  // Calcular lunes-domingo de la semana actual (normalizado a medianoche)
+  const todayMidnight = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const dayOfWeek = todayMidnight.getDay() === 0 ? 7 : todayMidnight.getDay(); // 1 (lunes)-7 (domingo)
+  const startOfWeek = new Date(todayMidnight);
+  startOfWeek.setDate(todayMidnight.getDate() - (dayOfWeek - 1));
   const endOfWeek = new Date(startOfWeek);
   endOfWeek.setDate(startOfWeek.getDate() + 6);
 
   const thisYearsBirthday = new Date(
-    today.getFullYear(),
+    todayMidnight.getFullYear(),
     birthdayDate.getMonth(),
     birthdayDate.getDate()
   );
@@ -307,8 +318,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const modo = formCompra.getAttribute("data-mode");
     const cedula = cedulaClienteInput.value.trim();
-    const rawMonto = montoInput.value.trim().replace(/[.,](?=\d{3})/g, "");
-    const monto = parseFloat(rawMonto.replace(",", "."));
+    const monto = parseFloat(montoInput.value);
     const fecha = fechaInput.value;
     const id_compra = document.getElementById("idCompraInput").value;
 
@@ -367,24 +377,28 @@ function cargarComprasCliente(cedula) {
       if (data.success && data.compras.length > 0) {
         data.compras.forEach((compra, index) => {
           const tr = document.createElement("tr");
+          const idSeguro = Number(compra.id_compra) || 0;
+          const montoNum = parseFloat(compra.monto) || 0;
           tr.innerHTML = `
   <td>${index + 1}</td>
-  <td>₡${parseFloat(compra.monto).toLocaleString("es-CR")}</td>
-  <td>${compra.fecha_compra}</td>
+  <td>₡${montoNum.toLocaleString("es-CR")}</td>
+  <td>${escapeHtml(compra.fecha_compra)}</td>
   <td>
-  <button class="accion-boton editar" title="Editar" onclick="editarCompra('${
-    compra.id_compra
-  }', '${compra.monto}', '${compra.fecha_compra}')">
+  <button class="accion-boton editar" title="Editar" data-id="${idSeguro}" data-monto="${montoNum}" data-fecha="${escapeHtml(compra.fecha_compra)}">
     <i class="fas fa-edit"></i>
   </button>
-  <button class="accion-boton eliminar" title="Eliminar" onclick="eliminarCompra('${
-    compra.id_compra
-  }')">
+  <button class="accion-boton eliminar" title="Eliminar" data-id="${idSeguro}">
     <i class="fas fa-trash-alt"></i>
   </button>
 </td>
-
 `;
+          tr.querySelector(".editar").addEventListener("click", (ev) => {
+            const btn = ev.currentTarget;
+            editarCompra(btn.dataset.id, btn.dataset.monto, btn.dataset.fecha);
+          });
+          tr.querySelector(".eliminar").addEventListener("click", (ev) => {
+            eliminarCompra(ev.currentTarget.dataset.id);
+          });
 
           tbody.appendChild(tr);
         });
@@ -392,7 +406,7 @@ function cargarComprasCliente(cedula) {
           "₡" + parseFloat(data.total).toLocaleString("es-CR");
       } else {
         tbody.innerHTML =
-          '<tr><td colspan="3">No hay compras registradas</td></tr>';
+          '<tr><td colspan="4">No hay compras registradas</td></tr>';
         totalCell.textContent = "₡0";
       }
     })
@@ -462,8 +476,16 @@ function loadUserInfo() {
     },
     body: formData,
   })
-    .then((r) => r.json())
+    .then((r) => {
+      if (r.status === 401) {
+        localStorage.removeItem("currentUser");
+        window.location.href = "autenticacion.html";
+        return null;
+      }
+      return r.json();
+    })
     .then((data) => {
+      if (!data) return;
       if (data.success && data.data.length > 0) {
         const user = data.data[0];
         document.getElementById("userName").textContent = user.nombre;

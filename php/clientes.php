@@ -2,310 +2,328 @@
 /**
  * clientes.php
  *
- * Script backend para la gestión de clientes y tarjetas VIP.
- * Incluye registro, reasignación y consulta de clientes.
- *
- * Funcionalidad principal:
- * - Registro y reasignación de tarjetas VIP
- * - Consulta y validación de clientes
- * - Manejo de respuestas JSON para frontend
+ * Gestión de clientes VIP y reasignación de tarjetas con transacciones seguras.
+ * Nota: `registrar_cliente` sin `num_tarjeta` está permitido para el auto-registro público por QR.
  */
-require_once "../conexion/conexion.php";
-header('Content-Type: application/json');
 
-$response = ['success' => false, 'message' => '', 'data' => []];
+require_once __DIR__ . '/../conexion/conexion.php';
+require_once __DIR__ . '/auth.php';
 
-// Debug temporal
-error_log("=== DEBUG CLIENTES.PHP ===");
-error_log("Method: " . $_SERVER['REQUEST_METHOD']);
-// Log de depuración eliminado para producción
+header('Content-Type: application/json; charset=UTF-8');
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $action = isset($_POST['action']) ? limpiarCadena($_POST['action']) : '';
-    error_log("Action: " . $action);
-
-    if ($action === 'registrar_cliente') {
-        error_log("Procesando registrar_cliente");
-        
-        // Manejar diferencias entre cliente interno y externo
-        $num_tarjeta = isset($_POST['num_tarjeta']) ? limpiarCadena($_POST['num_tarjeta']) : null;
-        $cedula = limpiarCadena($_POST['cedula']);
-        $nombre = limpiarCadena($_POST['nombre']);
-        $fecha_cumpleanos = limpiarCadena($_POST['fecha_cumpleanos']);
-        $telefono = limpiarCadena($_POST['telefono']);
-        $lugar_origen = limpiarCadena($_POST['lugar_origen']);
-        $fecha_entrega_tarjeta = isset($_POST['fecha_entrega_tarjeta']) ? limpiarCadena($_POST['fecha_entrega_tarjeta']) : date('Y-m-d');
-        $alergias = limpiarCadena($_POST['alergias'] ?? '');
-        $gustos_especiales = limpiarCadena($_POST['gustos_especiales'] ?? '');
-
-        // Si es cliente externo (sin num_tarjeta), generar uno automáticamente
-        if (empty($num_tarjeta)) {
-            // Buscar el número de tarjeta más alto que sea numérico
-            $sql_max = "SELECT MAX(CAST(num_tarjeta AS UNSIGNED)) as max_tarjeta FROM clientes_vip WHERE num_tarjeta REGEXP '^[0-9]+$'";
-            $result_max = ejecutarConsultaSimpleFila($sql_max);
-            $next_number = ($result_max && $result_max['max_tarjeta']) ? $result_max['max_tarjeta'] + 1 : 1;
-            $num_tarjeta = strval($next_number);
-            
-            error_log("Número de tarjeta generado automáticamente: $num_tarjeta");
-        }
-
-        error_log("Datos procesados: num_tarjeta=$num_tarjeta, cedula=$cedula, nombre=$nombre, alergias=$alergias");
-
-        // Verificar si ya existe por cédula únicamente (para evitar duplicados)
-        $sql_check = "SELECT cedula FROM clientes_vip WHERE cedula = '$cedula'";
-        if (!empty($_POST['num_tarjeta'])) {
-            // Solo verificar número de tarjeta si viene del formulario interno
-            $sql_check = "SELECT cedula FROM clientes_vip WHERE cedula = '$cedula' OR num_tarjeta = '" . limpiarCadena($_POST['num_tarjeta']) . "'";
-        }
-        
-        error_log("SQL Check: " . $sql_check);
-        
-        $result = ejecutarConsultaSimpleFila($sql_check);
-    // Log de depuración eliminado para producción
-
-        if ($result) {
-            $response['message'] = 'Ya existe un cliente con esa cédula' . (isset($_POST['num_tarjeta']) ? ' o número de tarjeta' : '');
-            error_log("Cliente ya existe");
-        } else {
-            $sql = "INSERT INTO clientes_vip 
-                    (num_tarjeta, cedula, nombre, fecha_cumpleanos, telefono, lugar_origen, fecha_entrega_tarjeta, alergias, gustos_especiales)
-                    VALUES 
-                    ('$num_tarjeta', '$cedula', '$nombre', '$fecha_cumpleanos', '$telefono', '$lugar_origen', '$fecha_entrega_tarjeta', '$alergias', '$gustos_especiales')";
-            
-            error_log("SQL Insert: " . $sql);
-            
-            if (ejecutarConsulta($sql)) {
-                $response['success'] = true;
-                $response['message'] = 'Cliente registrado correctamente';
-                $response['id'] = $cedula;
-                $response['num_tarjeta'] = $num_tarjeta; // Incluir número de tarjeta generado
-                // Log de depuración eliminado para producción
-            } else {
-                global $conexion;
-                $error = $conexion ? $conexion->error : "Error de conexión desconocido";
-                $response['message'] = 'Error al registrar el cliente: ' . $error;
-                error_log("Error al registrar: " . $error);
-            }
-        }
-    } 
-    elseif ($action === 'actualizar_cliente') {
-        $num_tarjeta = limpiarCadena($_POST['num_tarjeta']);
-        $cedula = limpiarCadena($_POST['cedula']);
-        $nombre = limpiarCadena($_POST['nombre']);
-        $fecha_cumpleanos = limpiarCadena($_POST['fecha_cumpleanos']);
-        $telefono = limpiarCadena($_POST['telefono']);
-        $lugar_origen = limpiarCadena($_POST['lugar_origen']);
-        $fecha_entrega_tarjeta = limpiarCadena($_POST['fecha_entrega_tarjeta']);
-        $alergias = limpiarCadena($_POST['alergias'] ?? '');
-        $gustos_especiales = limpiarCadena($_POST['gustos_especiales'] ?? '');
-
-        // Verificar si el número de tarjeta ya está asignado a otro cliente
-        $sql_check = "SELECT cedula FROM clientes_vip WHERE num_tarjeta = '$num_tarjeta' AND cedula != '$cedula'";
-        $result = ejecutarConsultaSimpleFila($sql_check);
-
-        if ($result) {
-            $response['message'] = 'El número de tarjeta ya está asignado a otro cliente';
-        } else {
-            $sql = "UPDATE clientes_vip 
-                    SET num_tarjeta = '$num_tarjeta', nombre = '$nombre', fecha_cumpleanos = '$fecha_cumpleanos', 
-                        telefono = '$telefono', lugar_origen = '$lugar_origen', 
-                        fecha_entrega_tarjeta = '$fecha_entrega_tarjeta', alergias = '$alergias', gustos_especiales = '$gustos_especiales'
-                    WHERE cedula = '$cedula'";
-
-            if (ejecutarConsulta($sql)) {
-                $response['success'] = true;
-                $response['message'] = 'Cliente actualizado correctamente';
-            } else {
-                $response['message'] = 'Error al actualizar el cliente: ' . $conexion->error;
-            }
-        }
+function validarFechaCumpleanos($fecha) {
+    if (!preg_match('/^(\d{2})\/(\d{2})$/', $fecha, $m)) {
+        return false;
     }
-    elseif ($action === 'reasignar_tarjeta') {
-        error_log("Procesando reasignar_tarjeta");
-        
-        $cedula = limpiarCadena($_POST['cedula']);
-        $tarjeta_anterior = limpiarCadena($_POST['tarjeta_anterior']);
-        $tarjeta_nueva = limpiarCadena($_POST['tarjeta_nueva']);
-        $motivo = limpiarCadena($_POST['motivo']);
-
-        error_log("Datos reasignación: cedula=$cedula, anterior=$tarjeta_anterior, nueva=$tarjeta_nueva, motivo=$motivo");
-
-        // Iniciar transacción
-        $conexion->begin_transaction();
-
-        try {
-            // 1. Actualizar la tarjeta en clientes_vip
-            $sql_update = "UPDATE clientes_vip SET num_tarjeta = '$tarjeta_nueva' WHERE cedula = '$cedula'";
-            error_log("SQL Update: " . $sql_update);
-            
-            if (!ejecutarConsulta($sql_update)) {
-                throw new Exception("Error al actualizar la tarjeta: " . $conexion->error);
-            }
-
-            // 2. Registrar en el historial de cambios
-            $sql_historial = "INSERT INTO historial_cambios_tarjeta 
-                             (cedula_cliente, tarjeta_anterior, tarjeta_nueva, motivo_cambio, fecha_cambio)
-                             VALUES ('$cedula', '$tarjeta_anterior', '$tarjeta_nueva', '$motivo', NOW())";
-            
-            error_log("SQL Historial: " . $sql_historial);
-            
-            if (!ejecutarConsulta($sql_historial)) {
-                throw new Exception("Error al registrar en historial: " . $conexion->error);
-            }
-
-            // Confirmar transacción
-            $conexion->commit();
-            
-            $response['success'] = true;
-            $response['message'] = 'Tarjeta reasignada correctamente';
-            // Log de depuración eliminado para producción
-        } catch (Exception $e) {
-            // Revertir transacción en caso de error
-            $conexion->rollback();
-            $response['message'] = $e->getMessage();
-            error_log("Error en reasignación: " . $e->getMessage());
-        }
-    }
-    elseif ($action === 'registrar_compra') {
-        $cedula_cliente = limpiarCadena($_POST['cedula_cliente']);
-        $monto = limpiarCadena($_POST['monto']);
-        $fecha_compra = limpiarCadena($_POST['fecha_compra']);
-
-        $sql_check = "SELECT cedula FROM clientes_vip WHERE cedula = '$cedula_cliente'";
-        $result = ejecutarConsultaSimpleFila($sql_check);
-
-        if (!$result) {
-            $response['message'] = 'El cliente no existe';
-        } else {
-            $sql = "INSERT INTO compras (cedula_cliente, monto, fecha_compra)
-                    VALUES ('$cedula_cliente', '$monto', '$fecha_compra')";
-
-            if (ejecutarConsulta($sql)) {
-                $response['success'] = true;
-                $response['message'] = 'Compra registrada correctamente';
-                $response['id'] = $conexion->insert_id;
-            } else {
-                $response['message'] = 'Error al registrar la compra: ' . $conexion->error;
-            }
-        }
-    } 
-    elseif ($action === 'eliminar_cliente') {
-        $cedula = limpiarCadena($_POST['cedula']);
-        $sql = "DELETE FROM clientes_vip WHERE cedula = '$cedula'";
-
-        if (ejecutarConsulta($sql)) {
-            $response['success'] = true;
-            $response['message'] = 'Cliente eliminado correctamente';
-        } else {
-            $response['message'] = 'Error al eliminar el cliente: ' . $conexion->error;
-        }
-    }
-} 
-elseif ($_SERVER['REQUEST_METHOD'] === 'GET') {
-    $action = isset($_GET['action']) ? limpiarCadena($_GET['action']) : '';
-
-    if ($action === 'obtener_clientes') {
-        $sql = "SELECT * FROM clientes_vip";
-        $query = ejecutarConsulta($sql);
-
-        if ($query) {
-            while ($row = $query->fetch_assoc()) {
-                $response['data'][] = $row;
-            }
-            $response['success'] = true;
-        } else {
-            $response['message'] = 'Error al obtener los clientes: ' . $conexion->error;
-        }
-    } 
-    elseif ($action === 'obtener_cliente') {
-        $cedula = isset($_GET['cedula']) ? limpiarCadena($_GET['cedula']) : '';
-        if (empty($cedula)) {
-            $response['message'] = 'Cédula no proporcionada';
-        } else {
-            $sql = "SELECT num_tarjeta, cedula, nombre, fecha_cumpleanos, telefono, lugar_origen, fecha_entrega_tarjeta, alergias, gustos_especiales 
-                    FROM clientes_vip WHERE cedula = '$cedula'";
-            $result = ejecutarConsultaSimpleFila($sql);
-
-            if ($result) {
-                $response['success'] = true;
-                $response['data'] = $result;
-            } else {
-                $response['message'] = 'Cliente no encontrado: ' . $conexion->error;
-            }
-        }
-    }
-    elseif ($action === 'verificar_tarjeta') {
-        $numero = isset($_GET['numero']) ? limpiarCadena($_GET['numero']) : '';
-        
-        if (empty($numero)) {
-            $response['message'] = 'Número de tarjeta no proporcionado';
-        } else {
-            $sql = "SELECT COUNT(*) as count FROM clientes_vip WHERE num_tarjeta = '$numero'";
-            $result = ejecutarConsultaSimpleFila($sql);
-            
-            if ($result) {
-                $response['success'] = true;
-                $response['existe'] = $result['count'] > 0;
-            } else {
-                $response['message'] = 'Error al verificar tarjeta: ' . $conexion->error;
-            }
-        }
-    }
-    elseif ($action === 'obtener_historial_cambios') {
-        $cedula = isset($_GET['cedula']) ? limpiarCadena($_GET['cedula']) : '';
-        
-        if (empty($cedula)) {
-            $response['message'] = 'Cédula no proporcionada';
-        } else {
-            $sql = "SELECT * FROM historial_cambios_tarjeta 
-                    WHERE cedula_cliente = '$cedula'
-                    ORDER BY fecha_cambio DESC";
-            $query = ejecutarConsulta($sql);
-            
-            if ($query) {
-                while ($row = $query->fetch_assoc()) {
-                    $response['data'][] = $row;
-                }
-                $response['success'] = true;
-            } else {
-                $response['message'] = 'Error al obtener historial: ' . $conexion->error;
-            }
-        }
-    }
-    elseif ($action === 'historial_cambios') {
-        $num_tarjeta = isset($_GET['num_tarjeta']) ? limpiarCadena($_GET['num_tarjeta']) : '';
-        $cedula = isset($_GET['cedula']) ? limpiarCadena($_GET['cedula']) : '';
-        
-        if (empty($cedula)) {
-            $response['message'] = 'Cédula no proporcionada';
-        } else {
-            $sql = "SELECT tarjeta_anterior, tarjeta_nueva, motivo_cambio as motivo, 
-                           DATE_FORMAT(fecha_cambio, '%d/%m/%Y %H:%i') as fecha
-                    FROM historial_cambios_tarjeta 
-                    WHERE cedula_cliente = '$cedula'
-                    ORDER BY fecha_cambio DESC";
-            $query = ejecutarConsulta($sql);
-            
-            if ($query) {
-                while ($row = $query->fetch_assoc()) {
-                    $response['data'][] = $row;
-                }
-                $response['success'] = true;
-            } else {
-                $response['message'] = 'Error al obtener historial: ' . $conexion->error;
-            }
-        }
-    }
-    else {
-        $response['message'] = "Acción no reconocida: $action";
-        error_log("Acción no reconocida: " . $action);
-    }
-} 
-else {
-    $response['message'] = 'Método no permitido';
-    error_log("Método no permitido: " . $_SERVER['REQUEST_METHOD']);
+    $dia = (int)$m[1];
+    $mes = (int)$m[2];
+    return checkdate($mes, $dia, 2024); // año bisiesto para permitir 29/02
 }
 
-error_log("Respuesta final: " . json_encode($response));
-echo json_encode($response);
-?>
+try {
+    $method = $_SERVER['REQUEST_METHOD'];
+
+    if ($method === 'POST') {
+        $action = limpiarTexto($_POST['action'] ?? '');
+
+        if ($action === 'registrar_cliente') {
+            $numTarjetaRaw = limpiarTexto($_POST['num_tarjeta'] ?? '');
+            $esRegistroExterno = ($numTarjetaRaw === '');
+
+            // El registro interno (con tarjeta manual) requiere sesión iniciada
+            if (!$esRegistroExterno) {
+                requireAuth();
+                if (!preg_match('/^\d{1,10}$/', $numTarjetaRaw)) {
+                    sendJsonResponse(['success' => false, 'message' => 'Número de tarjeta inválido (1-10 dígitos).'], 400);
+                }
+            }
+
+            $cedula = preg_replace('/[\s-]/', '', limpiarTexto($_POST['cedula'] ?? ''));
+            $nombre = limpiarTexto($_POST['nombre'] ?? '');
+            $fechaCumpleanos = limpiarTexto($_POST['fecha_cumpleanos'] ?? '');
+            $telefono = preg_replace('/[\s-]/', '', limpiarTexto($_POST['telefono'] ?? ''));
+            $lugarOrigen = limpiarTexto($_POST['lugar_origen'] ?? '');
+            $fechaEntrega = limpiarTexto($_POST['fecha_entrega_tarjeta'] ?? date('Y-m-d'));
+            $alergias = limpiarTexto($_POST['alergias'] ?? 'Ninguna');
+            $gustosEspeciales = limpiarTexto($_POST['gustos_especiales'] ?? '');
+
+            if (!preg_match('/^\d{8,15}$/', $cedula)) {
+                sendJsonResponse(['success' => false, 'message' => 'La cédula debe contener entre 8 y 15 dígitos.'], 400);
+            }
+            if ($nombre === '' || strlen($nombre) < 2) {
+                sendJsonResponse(['success' => false, 'message' => 'El nombre completo es requerido.'], 400);
+            }
+            if (!validarFechaCumpleanos($fechaCumpleanos)) {
+                sendJsonResponse(['success' => false, 'message' => 'La fecha de cumpleaños debe tener formato DD/MM válido.'], 400);
+            }
+            if (!preg_match('/^\d{8,15}$/', $telefono)) {
+                sendJsonResponse(['success' => false, 'message' => 'El teléfono debe contener entre 8 y 15 dígitos.'], 400);
+            }
+            if ($lugarOrigen === '' || strlen($lugarOrigen) < 2) {
+                sendJsonResponse(['success' => false, 'message' => 'El lugar de origen es requerido.'], 400);
+            }
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fechaEntrega)) {
+                $fechaEntrega = date('Y-m-d');
+            }
+
+            $conexion->begin_transaction();
+            try {
+                // Evitar cédula duplicada
+                $checkCedula = $conexion->prepare('SELECT cedula FROM clientes_vip WHERE cedula = ? LIMIT 1');
+                $checkCedula->bind_param('s', $cedula);
+                $checkCedula->execute();
+                $existeCedula = $checkCedula->get_result()->num_rows > 0;
+                $checkCedula->close();
+
+                if ($existeCedula) {
+                    $conexion->rollback();
+                    sendJsonResponse(['success' => false, 'message' => 'Ya existe un cliente registrado con esa cédula.'], 409);
+                }
+
+                if ($esRegistroExterno) {
+                    $resMax = $conexion->query("SELECT MAX(CAST(num_tarjeta AS UNSIGNED)) AS max_tarjeta FROM clientes_vip WHERE num_tarjeta REGEXP '^[0-9]+$' FOR UPDATE");
+                    $rowMax = $resMax->fetch_assoc();
+                    $nextNum = ($rowMax && $rowMax['max_tarjeta']) ? ((int)$rowMax['max_tarjeta'] + 1) : 1;
+                    $numTarjeta = (string)$nextNum;
+                } else {
+                    $numTarjeta = $numTarjetaRaw;
+                    $checkTarjeta = $conexion->prepare('SELECT cedula FROM clientes_vip WHERE num_tarjeta = ? LIMIT 1');
+                    $checkTarjeta->bind_param('s', $numTarjeta);
+                    $checkTarjeta->execute();
+                    $existeTarjeta = $checkTarjeta->get_result()->num_rows > 0;
+                    $checkTarjeta->close();
+
+                    if ($existeTarjeta) {
+                        $conexion->rollback();
+                        sendJsonResponse(['success' => false, 'message' => 'Ya existe un cliente con ese número de tarjeta.'], 409);
+                    }
+                }
+
+                $stmt = $conexion->prepare(
+                    'INSERT INTO clientes_vip (num_tarjeta, cedula, nombre, fecha_cumpleanos, telefono, lugar_origen, fecha_entrega_tarjeta, alergias, gustos_especiales)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                );
+                $stmt->bind_param(
+                    'sssssssss',
+                    $numTarjeta,
+                    $cedula,
+                    $nombre,
+                    $fechaCumpleanos,
+                    $telefono,
+                    $lugarOrigen,
+                    $fechaEntrega,
+                    $alergias,
+                    $gustosEspeciales
+                );
+                $stmt->execute();
+                $stmt->close();
+
+                $conexion->commit();
+                sendJsonResponse([
+                    'success' => true,
+                    'message' => 'Cliente registrado correctamente',
+                    'id' => $cedula,
+                    'num_tarjeta' => $numTarjeta
+                ], 201);
+            } catch (Throwable $txErr) {
+                $conexion->rollback();
+                throw $txErr;
+            }
+        }
+
+        // Resto de acciones POST requieren sesión autenticada
+        requireAuth();
+
+        if ($action === 'actualizar_cliente') {
+            $numTarjeta = limpiarTexto($_POST['num_tarjeta'] ?? '');
+            $cedula = preg_replace('/[\s-]/', '', limpiarTexto($_POST['cedula'] ?? ''));
+            $nombre = limpiarTexto($_POST['nombre'] ?? '');
+            $fechaCumpleanos = limpiarTexto($_POST['fecha_cumpleanos'] ?? '');
+            $telefono = preg_replace('/[\s-]/', '', limpiarTexto($_POST['telefono'] ?? ''));
+            $lugarOrigen = limpiarTexto($_POST['lugar_origen'] ?? '');
+            $fechaEntrega = limpiarTexto($_POST['fecha_entrega_tarjeta'] ?? '');
+            $alergias = limpiarTexto($_POST['alergias'] ?? 'Ninguna');
+            $gustosEspeciales = limpiarTexto($_POST['gustos_especiales'] ?? '');
+
+            if (!preg_match('/^\d{1,10}$/', $numTarjeta) || $cedula === '' || $nombre === '' || !validarFechaCumpleanos($fechaCumpleanos)) {
+                sendJsonResponse(['success' => false, 'message' => 'Datos inválidos para actualizar el cliente.'], 400);
+            }
+
+            $checkTarjeta = $conexion->prepare('SELECT cedula FROM clientes_vip WHERE num_tarjeta = ? AND cedula != ? LIMIT 1');
+            $checkTarjeta->bind_param('ss', $numTarjeta, $cedula);
+            $checkTarjeta->execute();
+            $existe = $checkTarjeta->get_result()->num_rows > 0;
+            $checkTarjeta->close();
+
+            if ($existe) {
+                sendJsonResponse(['success' => false, 'message' => 'El número de tarjeta ya está asignado a otro cliente.'], 409);
+            }
+
+            $stmt = $conexion->prepare(
+                'UPDATE clientes_vip
+                 SET num_tarjeta = ?, nombre = ?, fecha_cumpleanos = ?, telefono = ?, lugar_origen = ?, fecha_entrega_tarjeta = ?, alergias = ?, gustos_especiales = ?
+                 WHERE cedula = ?'
+            );
+            $stmt->bind_param(
+                'sssssssss',
+                $numTarjeta,
+                $nombre,
+                $fechaCumpleanos,
+                $telefono,
+                $lugarOrigen,
+                $fechaEntrega,
+                $alergias,
+                $gustosEspeciales,
+                $cedula
+            );
+            $stmt->execute();
+            $stmt->close();
+
+            sendJsonResponse(['success' => true, 'message' => 'Cliente actualizado correctamente']);
+
+        } elseif ($action === 'reasignar_tarjeta') {
+            $cedula = limpiarTexto($_POST['cedula'] ?? '');
+            $tarjetaAnterior = limpiarTexto($_POST['tarjeta_anterior'] ?? '');
+            $tarjetaNueva = limpiarTexto($_POST['tarjeta_nueva'] ?? '');
+            $motivo = limpiarTexto($_POST['motivo'] ?? '');
+
+            if ($cedula === '' || !preg_match('/^\d{1,10}$/', $tarjetaNueva) || $motivo === '') {
+                sendJsonResponse(['success' => false, 'message' => 'Datos inválidos para la reasignación.'], 400);
+            }
+
+            $conexion->begin_transaction();
+            try {
+                // Validar que la nueva tarjeta no esté ya asignada
+                $checkStmt = $conexion->prepare('SELECT cedula FROM clientes_vip WHERE num_tarjeta = ? LIMIT 1 FOR UPDATE');
+                $checkStmt->bind_param('s', $tarjetaNueva);
+                $checkStmt->execute();
+                $ocupada = $checkStmt->get_result()->num_rows > 0;
+                $checkStmt->close();
+
+                if ($ocupada) {
+                    $conexion->rollback();
+                    sendJsonResponse(['success' => false, 'message' => 'Esta tarjeta ya está asignada a otro cliente.'], 409);
+                }
+
+                $updateStmt = $conexion->prepare('UPDATE clientes_vip SET num_tarjeta = ? WHERE cedula = ?');
+                $updateStmt->bind_param('ss', $tarjetaNueva, $cedula);
+                $updateStmt->execute();
+                $updated = $updateStmt->affected_rows;
+                $updateStmt->close();
+
+                if ($updated === 0) {
+                    $conexion->rollback();
+                    sendJsonResponse(['success' => false, 'message' => 'Cliente no encontrado para reasignación.'], 404);
+                }
+
+                $histStmt = $conexion->prepare(
+                    'INSERT INTO historial_cambios_tarjeta (cedula_cliente, tarjeta_anterior, tarjeta_nueva, motivo_cambio, fecha_cambio)
+                     VALUES (?, ?, ?, ?, NOW())'
+                );
+                $histStmt->bind_param('ssss', $cedula, $tarjetaAnterior, $tarjetaNueva, $motivo);
+                $histStmt->execute();
+                $histStmt->close();
+
+                $conexion->commit();
+                sendJsonResponse(['success' => true, 'message' => 'Tarjeta reasignada correctamente']);
+            } catch (Throwable $txErr) {
+                $conexion->rollback();
+                throw $txErr;
+            }
+
+        } elseif ($action === 'eliminar_cliente') {
+            $cedula = limpiarTexto($_POST['cedula'] ?? '');
+            if ($cedula === '') {
+                sendJsonResponse(['success' => false, 'message' => 'Cédula requerida.'], 400);
+            }
+
+            $stmt = $conexion->prepare('DELETE FROM clientes_vip WHERE cedula = ?');
+            $stmt->bind_param('s', $cedula);
+            $stmt->execute();
+            $deleted = $stmt->affected_rows > 0;
+            $stmt->close();
+
+            if (!$deleted) {
+                sendJsonResponse(['success' => false, 'message' => 'Cliente no encontrado.'], 404);
+            }
+
+            sendJsonResponse(['success' => true, 'message' => 'Cliente eliminado correctamente']);
+
+        } else {
+            sendJsonResponse(['success' => false, 'message' => 'Acción no reconocida.'], 400);
+        }
+
+    } elseif ($method === 'GET') {
+        requireAuth();
+        $action = limpiarTexto($_GET['action'] ?? '');
+
+        if ($action === 'obtener_clientes') {
+            $result = $conexion->query(
+                'SELECT num_tarjeta, cedula, nombre, fecha_cumpleanos, telefono, lugar_origen, fecha_entrega_tarjeta, alergias, gustos_especiales
+                 FROM clientes_vip ORDER BY nombre ASC'
+            );
+            $clientes = $result->fetch_all(MYSQLI_ASSOC);
+            sendJsonResponse(['success' => true, 'data' => $clientes]);
+
+        } elseif ($action === 'obtener_cliente') {
+            $cedula = limpiarTexto($_GET['cedula'] ?? '');
+            if ($cedula === '') {
+                sendJsonResponse(['success' => false, 'message' => 'Cédula no proporcionada.'], 400);
+            }
+            $stmt = $conexion->prepare(
+                'SELECT num_tarjeta, cedula, nombre, fecha_cumpleanos, telefono, lugar_origen, fecha_entrega_tarjeta, alergias, gustos_especiales
+                 FROM clientes_vip WHERE cedula = ? LIMIT 1'
+            );
+            $stmt->bind_param('s', $cedula);
+            $stmt->execute();
+            $cliente = $stmt->get_result()->fetch_assoc();
+            $stmt->close();
+
+            if (!$cliente) {
+                sendJsonResponse(['success' => false, 'message' => 'Cliente no encontrado.'], 404);
+            }
+            sendJsonResponse(['success' => true, 'data' => $cliente]);
+
+        } elseif ($action === 'verificar_tarjeta') {
+            $numero = limpiarTexto($_GET['numero'] ?? '');
+            if ($numero === '') {
+                sendJsonResponse(['success' => false, 'message' => 'Número de tarjeta no proporcionado.'], 400);
+            }
+            $stmt = $conexion->prepare('SELECT COUNT(*) AS count FROM clientes_vip WHERE num_tarjeta = ?');
+            $stmt->bind_param('s', $numero);
+            $stmt->execute();
+            $row = $stmt->get_result()->fetch_assoc();
+            $stmt->close();
+
+            sendJsonResponse(['success' => true, 'existe' => ((int)$row['count'] > 0)]);
+
+        } elseif ($action === 'historial_cambios' || $action === 'obtener_historial_cambios') {
+            $cedula = limpiarTexto($_GET['cedula'] ?? '');
+            if ($cedula === '') {
+                sendJsonResponse(['success' => false, 'message' => 'Cédula no proporcionada.'], 400);
+            }
+            $stmt = $conexion->prepare(
+                "SELECT tarjeta_anterior, tarjeta_nueva, motivo_cambio AS motivo,
+                        DATE_FORMAT(fecha_cambio, '%d/%m/%Y %H:%i') AS fecha
+                 FROM historial_cambios_tarjeta
+                 WHERE cedula_cliente = ?
+                 ORDER BY fecha_cambio DESC"
+            );
+            $stmt->bind_param('s', $cedula);
+            $stmt->execute();
+            $data = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+            $stmt->close();
+
+            sendJsonResponse(['success' => true, 'data' => $data]);
+
+        } else {
+            sendJsonResponse(['success' => false, 'message' => 'Acción no reconocida.'], 400);
+        }
+
+    } else {
+        sendJsonResponse(['success' => false, 'message' => 'Método no permitido.'], 405);
+    }
+} catch (Throwable $e) {
+    error_log('Error en clientes.php: ' . $e->getMessage());
+    sendJsonResponse(['success' => false, 'message' => 'Error interno del servidor.'], 500);
+}

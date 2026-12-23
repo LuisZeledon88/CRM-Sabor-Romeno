@@ -117,22 +117,6 @@ Disponibles tras importar `database/seed_demo.sql` (contraseña para todos: **`D
 
 ---
 
-## Capturas de pantalla
-
-Guarda tus capturas en `docs/screenshots/` con estos nombres; los enlaces quedarán activos cuando agregues las imágenes:
-
-- Dashboard: `docs/screenshots/dashboard.png`
-- Gestión de clientes: `docs/screenshots/clientes.png`
-- Tarjetas VIP y compras: `docs/screenshots/tarjetas-compras.png`
-- Registro externo: `docs/screenshots/registro-externo.png`
-
-![Dashboard de Sabor Romeño CRM](docs/screenshots/dashboard.png)
-![Gestión de clientes](docs/screenshots/clientes.png)
-![Tarjetas VIP y compras](docs/screenshots/tarjetas-compras.png)
-![Registro externo](docs/screenshots/registro-externo.png)
-
----
-
 ## Licencia
 
 Distribuido bajo la licencia [MIT](LICENSE).
